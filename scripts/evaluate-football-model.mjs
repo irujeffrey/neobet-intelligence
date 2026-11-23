@@ -470,4 +470,49 @@ async function main() {
   console.log(`Detailed evaluation JSON written to ${reportPath}`);
 }
 
+function handleInsufficientForwardSample({
+  completedMatchCount,
+  minimumRequired = 30,
+  reportPath,
+}) {
+  const remaining = Math.max(0, minimumRequired - completedMatchCount);
+
+  const report = {
+    status: "WAITING_FOR_SAMPLE",
+    minimumRequired,
+    completedMatchCount,
+    remainingMatches: remaining,
+    message:
+      `Waiting for ${remaining} more completed matches. ` +
+      `${completedMatchCount}/${minimumRequired} currently available.`,
+    evaluatedAt: new Date().toISOString(),
+  };
+
+  // Preserve the existing report destination.
+  writeFileSync(reportPath, JSON.stringify(report, null, 2));
+
+  // Add a clear explanation to the GitHub Actions summary.
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        "## NeoBet Football Evaluation",
+        "",
+        "### WAITING FOR SAMPLE",
+        "",
+        `- Completed forward-test matches: ${completedMatchCount}`,
+        `- Required matches: ${minimumRequired}`,
+        `- Remaining matches: ${remaining}`,
+        "",
+        "The evaluation will proceed when the minimum sample is available.",
+        "",
+      ].join("\n")
+    );
+  }
+
+  console.log(report.message);
+
+  return report;
+}
+
 await main();
