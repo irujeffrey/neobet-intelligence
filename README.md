@@ -1,6 +1,6 @@
 # NeoBet Intelligence
 
-Responsive, zero-dependency website foundation for transparent football and basketball analysis. Provider sync is prepared for football-data.org and API Ninjas. The site will not show invented picks or performance figures; calibrated model outputs are still to be built.
+Responsive, zero-dependency website foundation for transparent football and basketball analysis. Provider sync is prepared for football-data.org and API Ninjas. The Best Picks page shows current football model forecasts as unverified output with NO BET labels. They are not approved betting picks; the public predictions API remains limited to approved, published records.
 
 ## GitHub-based validation
 
@@ -24,11 +24,11 @@ The shared `window.NeoBet.getCertainty(prediction)` function in `public/src/app.
 
 `wrangler.jsonc` points Cloudflare Workers Static Assets at `public/` and binds the existing D1 database. Provider keys belong only in the GitHub Actions secrets `API_NINJAS_API_KEY` and `FOOTBALL_DATA_TOKEN`. The current provider approval is for a no-ad site; never place credentials in frontend files.
 
-After uploading changes, apply pending D1 migrations, then run **Deploy NeoBet to Cloudflare**. The deploy workflow is manual so you can review checks before publishing.
+Main-branch changes deploy automatically after the **Validate NeoBet website** workflow succeeds. The **Deploy NeoBet to Cloudflare** workflow can also be started manually.
 
 ## Database setup
 
-The D1 schema is versioned in `migrations/`. The GitHub-hosted **Sync NeoBet sports data** workflow fetches licensed provider records and imports them into D1. The public API exposes fixtures and sync status, while predictions remain empty until a calibrated model is built.
+The D1 schema is versioned in `migrations/`. The GitHub-hosted **Sync NeoBet sports data** workflow fetches licensed provider records and imports them into D1. The public API exposes fixtures and sync status. Its predictions endpoint returns only approved, published records; the Best Picks page separately displays unverified football forecasts, all marked NO BET.
 
 ## Project notes
 
