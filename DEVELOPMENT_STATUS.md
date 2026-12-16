@@ -16,9 +16,9 @@
 - Each shadow league fits its own Dirichlet calibration on its latest three complete seasons and stores forecasts under a separate unverified model version.
 - Shadow generation triggers a GitHub review workflow that scores finished forecasts separately by league with accuracy, Brier score, log loss, and calibration bins.
 - Shadow review reports each league's own settled-match count and provisional/ongoing monitoring state; reaching the 100-match monitoring threshold is not publication approval.
-- A public Model Lab endpoint and page expose upcoming shadow estimates and settled shadow performance as an unverified experiment, with NO BET labels and no listing in Best Picks or the calibrated-predictions API.
+- A public Model Lab endpoint and Best Picks display eligible daily football model forecasts and settled forecast metrics as unverified output with NO BET labels; the public predictions API remains limited to approved, published records.
 - The OpenFootball history importer refreshes daily at 05:00 UTC; a successful import triggers the forward-only Premier League evaluation automatically. It reports the evolving 2026-27 sample while leaving the test-start date and calibration settings frozen.
-- Public experimental picks are surfaced from the Football page and Best Picks page through a clear link to the daily Model Lab. Each eligible card names the leading model outcome and exact probability while retaining a grey NO BET label; no experimental forecast is treated as an approved bet.
+- Daily football model forecasts appear directly on Best Picks and can also be opened in Model Lab. Eligible cards show the leading outcome and probabilities with UNVERIFIED · NO BET status; these are not approved betting picks.
 - Public experimental estimates are hidden unless the forecast is complete and pre-kickoff, fixture quality is `good`, and the provider source timestamp is no more than seven days old. Competitions without an eligible model and any stale/poor-quality fixture remain NO BET.
 - Model Lab is scoped to today's remaining fixtures in the visitor's local timezone and lists every competition present in the daily football feed; it shows the highest-probability experimental model lean when a forecast exists, with a grey NO BET badge. Forecast models run only for configured leagues with three consecutive complete calibration seasons; other competitions remain visible as NO BET.
 - The provider sync is scheduled daily at 04:00 UTC (05:00 Lagos time); successful sync triggers shadow forecast generation and its review workflow.
@@ -32,7 +32,7 @@
 - Run **Import NeoBet football history**. On success, **Evaluate NeoBet football competitions** runs automatically and reports separate results by league.
 - Commit the Primeira Liga shadow-only expansion and let the GitHub validation workflow run.
 - Run **Generate NeoBet football shadow predictions** manually once; inspect that Premier League and Primeira Liga forecasts are saved as draft NO BET rows. Daily sync will then trigger it automatically.
-- Keep approved/calibrated predictions disabled; the public Model Lab may show clearly labeled experimental estimates with the NO BET safeguards above.
+- Keep approved betting picks disabled until validation gates pass. Best Picks may show current football model forecasts as UNVERIFIED · NO BET; the public predictions API remains limited to approved, published records.
 
 ## Still to build
 
