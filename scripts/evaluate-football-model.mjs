@@ -390,7 +390,14 @@ async function main() {
     row.season === FINAL_TEST_SEASON && row.match_date >= FINAL_TEST_START_DATE,
   ).length;
   if (finalTestCount < 30) {
-    throw new Error(`Only ${finalTestCount} completed ${FINAL_TEST_SEASON} matches fall on or after ${FINAL_TEST_START_DATE}; at least 30 are required for an exploratory forward-test report. Import newer completed results and try again later.`);
+    const outputDir = process.env.RUNNER_TEMP || process.cwd();
+    const reportPath = path.join(outputDir, "neobet-football-model-evaluation.json");
+    handleInsufficientForwardSample({
+      completedMatchCount: finalTestCount,
+      minimumRequired: 30,
+      reportPath,
+    });
+    return;
   }
 
   const holdout = rows.filter((row) => HOLDOUT_SEASONS.includes(row.season));
@@ -489,11 +496,11 @@ function handleInsufficientForwardSample({
   };
 
   // Preserve the existing report destination.
-  writeFileSync(reportPath, JSON.stringify(report, null, 2));
+  fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 
   // Add a clear explanation to the GitHub Actions summary.
   if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(
+    fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       [
         "## NeoBet Football Evaluation",
@@ -510,7 +517,7 @@ function handleInsufficientForwardSample({
     );
   }
 
-  console.log(report.message);
+  console.log(`::warning::${report.message}`);
 
   return report;
 }
