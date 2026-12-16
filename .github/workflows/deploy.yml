@@ -2,18 +2,24 @@ name: Deploy NeoBet to Cloudflare
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Validate NeoBet website"]
+    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     name: Deploy Worker and website
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out repository
+      - name: Check out the validated commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Deploy with Wrangler
         uses: cloudflare/wrangler-action@v4
