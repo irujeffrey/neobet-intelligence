@@ -29,7 +29,7 @@ async function loadRows() {
         LEFT JOIN competitions AS competition ON competition.id = f.competition_id
         WHERE p.model_version_id IN (
           SELECT id FROM model_versions
-          WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-poisson-dirichlet-shadow%'
+          WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
         )
           AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
           AND p.market = '1X2' AND f.sport = 'football'

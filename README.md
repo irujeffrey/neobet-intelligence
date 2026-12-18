@@ -30,6 +30,8 @@ Main-branch changes deploy automatically after the **Validate NeoBet website** w
 
 The D1 schema is versioned in `migrations/`. The GitHub-hosted **Sync NeoBet sports data** workflow fetches licensed provider records and imports them into D1. The public API exposes fixtures and sync status. Its predictions endpoint returns only approved, published records; the Best Picks page separately displays unverified football forecasts, all marked NO BET.
 
+The current football shadow model is version `0.2.0`: a 65% recency-weighted goal-rate Poisson model blended with a 35% time-ordered Elo signal, followed by regularized Dirichlet recalibration. It uses only completed scores available before each target match; lineups, injuries, odds, and post-kickoff information are deliberately excluded. The model remains draft-only, uncalibrated for publication, and NO BET.
+
 ## Project notes
 
 - `DEVELOPMENT_STATUS.md` — current implementation status and next stage.

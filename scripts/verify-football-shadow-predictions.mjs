@@ -25,7 +25,7 @@ async function query(sql) {
 
 const rows = await query(`SELECT p.model_version_id, p.status, p.decision, p.calibrated, COUNT(*) AS prediction_rows
   FROM predictions AS p JOIN model_versions AS m ON m.id = p.model_version_id
-  WHERE m.sport = 'football' AND m.model_name LIKE 'rolling-goal-rate-poisson-dirichlet-shadow%'
+  WHERE m.sport = 'football' AND m.model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
   GROUP BY p.model_version_id, p.status, p.decision, p.calibrated ORDER BY p.model_version_id;`);
 const invalid = rows.filter((row) => row.status !== "draft" || row.decision !== "no_bet" || Number(row.calibrated) !== 0);
 if (invalid.length) throw new Error(`Unsafe football shadow rows detected: ${JSON.stringify(invalid)}`);

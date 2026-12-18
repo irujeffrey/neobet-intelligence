@@ -327,7 +327,7 @@ async function api(request, env, url) {
     try {
       const profileResult = await env.DB.prepare(`
         SELECT id, model_name, calibration_method FROM model_versions
-        WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-poisson-dirichlet-shadow%'
+        WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
       `).all();
       const legacyCompetitionNames = {
         "football-poisson-dirichlet-shadow-0-1-0": "Premier League",

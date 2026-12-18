@@ -5,13 +5,17 @@ import path from "node:path";
 const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
-const MODEL_NAME = "rolling-goal-rate-poisson-dirichlet-shadow";
-const MODEL_VERSION = "0.1.0";
+const MODEL_NAME = "rolling-goal-rate-elo-poisson-dirichlet-shadow";
+const MODEL_VERSION = "0.2.0";
 const OUTCOMES = ["home", "draw", "away"];
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
 const MAX_GOALS = 15;
 const REGULARIZATION = 0.02;
+const ELO_K = 20;
+const ELO_HOME_ADVANTAGE = 60;
+const ELO_SCALE = 400;
+const ELO_BLEND = 0.35;
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -27,8 +31,8 @@ function sql(value) {
 
 function competitionProfile(code, name) {
   const slug = String(code).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
-  if (code === "en.1") return { code, name: name || code, modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" };
-  return { code, name: name || code, modelName: `${MODEL_NAME}-${slug}`, modelVersionId: `football-poisson-dirichlet-shadow-${slug}-0-1-0` };
+  if (code === "en.1") return { code, name: name || code, modelName: MODEL_NAME, modelVersionId: "football-elo-poisson-dirichlet-shadow-0-2-0" };
+  return { code, name: name || code, modelName: `${MODEL_NAME}-${slug}`, modelVersionId: `football-elo-poisson-dirichlet-shadow-${slug}-0-2-0` };
 }
 
 function stableId(...parts) {
@@ -108,7 +112,11 @@ function weightedStats(rows, targetDate) {
   let awayGoals = 0;
   let weightTotal = 0;
   const outcomeWeights = [0, 0, 0];
-  for (const match of rows) {
+  const ratings = new Map();
+  const getRating = (name) => ratings.get(canonicalTeam(name)) ?? 1500;
+  const setRating = (name, value) => ratings.set(canonicalTeam(name), value);
+  const orderedRows = rows.filter((match) => match.match_date < targetDate).sort((left, right) => left.match_date.localeCompare(right.match_date));
+  for (const match of orderedRows) {
     if (match.match_date >= targetDate) continue;
     const ageDays = Math.max(0, (targetMs - Date.parse(`${match.match_date}T00:00:00.000Z`)) / 86400000);
     const weight = Math.exp(-Math.LN2 * ageDays / HALF_LIFE_DAYS);
@@ -125,13 +133,20 @@ function weightedStats(rows, targetDate) {
     away.awayConceded += match.home_goals * weight;
     const outcome = match.home_goals > match.away_goals ? 0 : match.home_goals === match.away_goals ? 1 : 2;
     outcomeWeights[outcome] += weight;
+    const homeRating = getRating(match.home_team);
+    const awayRating = getRating(match.away_team);
+    const expectedHome = 1 / (1 + 10 ** ((awayRating - homeRating - ELO_HOME_ADVANTAGE) / ELO_SCALE));
+    const actualHome = outcome === 0 ? 1 : outcome === 1 ? 0.5 : 0;
+    const update = ELO_K * (actualHome - expectedHome);
+    setRating(match.home_team, homeRating + update);
+    setRating(match.away_team, awayRating - update);
   }
   if (!weightTotal) return null;
   return {
     teams,
     averageHomeGoals: homeGoals / weightTotal,
     averageAwayGoals: awayGoals / weightTotal,
-    outcomeWeights,
+    outcomeWeights, ratings,
   };
 }
 
@@ -169,7 +184,14 @@ function rawProbabilities(match, stats) {
     }
   }
   const total = probabilities.reduce((sum, value) => sum + value, 0);
-  return probabilities.map((value) => value / total);
+  const poissonProbabilities = probabilities.map((value) => value / total);
+  const homeRating = stats.ratings.get(canonicalTeam(match.home_team)) ?? 1500;
+  const awayRating = stats.ratings.get(canonicalTeam(match.away_team)) ?? 1500;
+  const expectedHome = 1 / (1 + 10 ** ((awayRating - homeRating - ELO_HOME_ADVANTAGE) / ELO_SCALE));
+  const outcomeTotal = stats.outcomeWeights.reduce((sum, value) => sum + value, 0);
+  const drawRate = outcomeTotal ? stats.outcomeWeights[1] / outcomeTotal : 1 / 3;
+  const eloProbabilities = [(1 - drawRate) * expectedHome, drawRate, (1 - drawRate) * (1 - expectedHome)];
+  return poissonProbabilities.map((value, index) => (1 - ELO_BLEND) * value + ELO_BLEND * eloProbabilities[index]);
 }
 
 function applyDirichlet(probabilities, weights, bias) {
@@ -367,7 +389,7 @@ async function main() {
     model_name: MODEL_NAME,
     model_version: MODEL_VERSION,
     model_status: "unverified_shadow_only",
-    calibration_method: "L2-regularized Dirichlet on rolling Poisson 1X2 probabilities",
+    calibration_method: "L2-regularized Dirichlet on a 65% rolling goal-rate Poisson + 35% time-ordered Elo ensemble",
     competitions: profiles.map((profile) => ({
       competition: profile.name,
       competition_code: profile.code,
@@ -379,7 +401,7 @@ async function main() {
       upcoming_fixtures: fixtures.filter((fixture) => fixture.competition === profile.name).length,
     })),
     draft_no_bet_prediction_rows_prepared: preparedPredictions,
-    note: "Predictions are draft, decision=no_bet, calibrated=0, and are not returned by the public predictions API.",
+    note: "Predictions are draft, decision=no_bet, calibrated=0, and are not returned by the public predictions API. The 0.2.0 ensemble uses only prior completed scores; no lineups, injuries, odds, or post-kickoff data are used.",
   };
   const summaryPath = path.join(outputDir, "neobet-football-shadow-summary.json");
   fs.writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });

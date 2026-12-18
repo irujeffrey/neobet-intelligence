@@ -9,6 +9,10 @@ const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
 const MAX_GOALS = 15;
 const REGULARIZATION = 0.02;
+const ELO_K = 20;
+const ELO_HOME_ADVANTAGE = 60;
+const ELO_SCALE = 400;
+const ELO_BLEND = 0.35;
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -78,12 +82,14 @@ function weightedStats(rows, targetDate) {
   let awayGoals = 0;
   let weightTotal = 0;
   const outcomeWeights = [0, 0, 0];
+  const ratings = new Map();
   const getTeam = (name) => {
     if (!teams.has(name)) teams.set(name, { homeWeight: 0, homeScored: 0, homeConceded: 0, awayWeight: 0, awayScored: 0, awayConceded: 0 });
     return teams.get(name);
   };
-  for (const match of rows) {
-    if (match.match_date >= targetDate) continue;
+  const getRating = (name) => ratings.get(name) ?? 1500;
+  const orderedRows = rows.filter((match) => match.match_date < targetDate).sort((left, right) => left.match_date.localeCompare(right.match_date));
+  for (const match of orderedRows) {
     const ageDays = Math.max(0, (targetMs - Date.parse(`${match.match_date}T00:00:00.000Z`)) / 86400000);
     const weight = Math.exp(-Math.LN2 * ageDays / HALF_LIFE_DAYS);
     const home = getTeam(match.home_team);
@@ -95,8 +101,15 @@ function weightedStats(rows, targetDate) {
     away.awayWeight += weight; away.awayScored += match.away_goals * weight; away.awayConceded += match.home_goals * weight;
     const outcome = match.home_goals > match.away_goals ? 0 : match.home_goals === match.away_goals ? 1 : 2;
     outcomeWeights[outcome] += weight;
+    const homeRating = getRating(match.home_team);
+    const awayRating = getRating(match.away_team);
+    const expectedHome = 1 / (1 + 10 ** ((awayRating - homeRating - ELO_HOME_ADVANTAGE) / ELO_SCALE));
+    const actualHome = outcome === 0 ? 1 : outcome === 1 ? 0.5 : 0;
+    const update = ELO_K * (actualHome - expectedHome);
+    ratings.set(match.home_team, homeRating + update);
+    ratings.set(match.away_team, awayRating - update);
   }
-  return weightTotal ? { teams, averageHomeGoals: homeGoals / weightTotal, averageAwayGoals: awayGoals / weightTotal, outcomeWeights } : null;
+  return weightTotal ? { teams, ratings, averageHomeGoals: homeGoals / weightTotal, averageAwayGoals: awayGoals / weightTotal, outcomeWeights } : null;
 }
 
 function poisson(lambda) {
@@ -131,7 +144,14 @@ function rawProbabilities(match, stats) {
     probabilities[h > a ? 0 : h === a ? 1 : 2] += homeGoals[h] * awayGoals[a];
   }
   const total = probabilities.reduce((sum, value) => sum + value, 0);
-  return probabilities.map((value) => value / total);
+  const poissonProbabilities = probabilities.map((value) => value / total);
+  const homeRating = stats.ratings.get(match.home_team) ?? 1500;
+  const awayRating = stats.ratings.get(match.away_team) ?? 1500;
+  const expectedHome = 1 / (1 + 10 ** ((awayRating - homeRating - ELO_HOME_ADVANTAGE) / ELO_SCALE));
+  const outcomeTotal = stats.outcomeWeights.reduce((sum, value) => sum + value, 0);
+  const drawRate = outcomeTotal ? stats.outcomeWeights[1] / outcomeTotal : 1 / 3;
+  const eloProbabilities = [(1 - drawRate) * expectedHome, drawRate, (1 - drawRate) * (1 - expectedHome)];
+  return poissonProbabilities.map((value, index) => (1 - ELO_BLEND) * value + ELO_BLEND * eloProbabilities[index]);
 }
 
 function baseline(stats) {
@@ -308,7 +328,7 @@ async function main() {
   const report = {
     generated_at: new Date().toISOString(),
     source_match_count: allRows.length,
-    method: "For each competition, use its own completed result history; fit regularized Dirichlet on the two latest complete seasons before the most recent complete season; score the untouched latest complete season chronologically.",
+    method: "For each competition, use only prior completed scores; combine a 65% recency-weighted goal-rate Poisson model with a 35% time-ordered Elo signal, fit regularized Dirichlet calibration on the two latest complete seasons, and score the untouched latest complete season chronologically.",
     publication_status: "evaluation_only_not_approved_for_publication",
     competitions: results,
   };
