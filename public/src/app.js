@@ -97,7 +97,7 @@
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
     document.querySelector(".sidebar").classList.remove("menu-open");
-    if (page === "home") refreshProviderStatus();
+    if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); }
     window.location.hash = page === "home" ? "home" : page;
   }
 
@@ -114,6 +114,7 @@
   document.getElementById("mobile-menu").addEventListener("click", () => document.querySelector(".sidebar").classList.toggle("menu-open"));
   document.getElementById("refresh-button").addEventListener("click", () => {
     refreshProviderStatus();
+    loadOverviewLineup();
     showToast("Run Sync NeoBet sports data from GitHub Actions to refresh fixtures");
   });
 
@@ -165,6 +166,7 @@
 
   refreshDatabaseStatus();
   refreshProviderStatus();
+  loadOverviewLineup();
   window.addEventListener("hashchange", () => {
     const page = window.location.hash.slice(1) || "home";
     if (pageNames[page]) showPageWithoutHistory(page);
@@ -183,7 +185,7 @@
     if (page === "match-analysis") renderMatchAnalysis(content);
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
-    if (page === "home") refreshProviderStatus();
+    if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); }
   }
 
   async function loadShadowLab(content) {
@@ -316,6 +318,78 @@
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";
       error.textContent = "Football forecasts could not be loaded. Please try again later.";
+      target.replaceChildren(error);
+    }
+  }
+
+  async function loadOverviewLineup() {
+    const target = document.getElementById("overview-lineup");
+    if (!target) return;
+    target.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "fixture-message";
+    loading.textContent = "Loading today’s experimental lineups…";
+    target.append(loading);
+    try {
+      const dayStart = new Date();
+      dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const params = new URLSearchParams({ from: dayStart.toISOString(), to: dayEnd.toISOString() });
+      const response = await fetch(`/api/shadow-lab?${params}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Overview forecasts unavailable");
+      const result = await response.json();
+      const matches = (Array.isArray(result.leagues) ? result.leagues : []).flatMap((league) =>
+        (Array.isArray(league.upcoming) ? league.upcoming : []).map((match) => ({ ...match, competition: league.competition })));
+      target.replaceChildren();
+      const heading = document.createElement("div");
+      heading.className = "panel-heading";
+      const title = document.createElement("h3");
+      title.textContent = `Today’s experimental lineups (${matches.length})`;
+      const note = document.createElement("span");
+      note.className = "fixture-no-bet shadow-no-bet";
+      note.textContent = "UNVERIFIED · NO BET";
+      heading.append(title, note);
+      target.append(heading);
+      if (!matches.length) {
+        const empty = document.createElement("p");
+        empty.className = "fixture-message";
+        empty.textContent = "No experimental football lineups are available for today.";
+        target.append(empty);
+        return;
+      }
+      const list = document.createElement("div");
+      list.className = "shadow-forecast-list";
+      for (const match of matches.slice(0, 30)) {
+        const card = document.createElement("article");
+        card.className = "shadow-forecast-card";
+        const teams = document.createElement("strong");
+        teams.textContent = `${match.home_team || "Home"} vs ${match.away_team || "Away"}`;
+        const time = document.createElement("time");
+        time.dateTime = match.scheduled_at;
+        time.textContent = `${match.competition || "Football"} · ${Number.isFinite(Date.parse(match.scheduled_at)) ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(match.scheduled_at)) : "Kickoff unavailable"}`;
+        const copy = document.createElement("div");
+        copy.className = "shadow-forecast-copy";
+        const forecast = document.createElement("p");
+        forecast.className = "shadow-model-pick";
+        if (match.probabilities && ["home", "draw", "away"].includes(match.experimental_selection)) {
+          const selected = match.experimental_selection === "home" ? match.home_team : match.experimental_selection === "away" ? match.away_team : "Draw";
+          forecast.textContent = `Model forecast: ${selected} · ${(match.probabilities[match.experimental_selection] * 100).toFixed(2)}%`;
+        } else forecast.textContent = "No forecast available.";
+        const reason = document.createElement("p");
+        reason.textContent = match.reason || "Experimental estimate only; NO BET.";
+        copy.append(forecast, reason);
+        const badge = document.createElement("span");
+        badge.className = "fixture-no-bet shadow-no-bet";
+        badge.textContent = "NO BET";
+        card.append(teams, time, copy, badge);
+        list.append(card);
+      }
+      target.append(list);
+    } catch {
+      const error = document.createElement("p");
+      error.className = "fixture-message fixture-error";
+      error.textContent = "Today’s experimental lineups could not be loaded. They remain NO BET.";
       target.replaceChildren(error);
     }
   }
