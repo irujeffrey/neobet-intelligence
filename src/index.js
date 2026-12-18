@@ -283,7 +283,6 @@ async function api(request, env, url) {
       return json({ error: "from and to must define one local calendar day as ISO timestamps" }, 400);
     }
     const now = Date.now();
-    const nowIso = new Date(now).toISOString();
     try {
       const profileResult = await env.DB.prepare(`
         SELECT id, model_name, calibration_method FROM model_versions
@@ -324,11 +323,11 @@ async function api(request, env, url) {
         LEFT JOIN competitions AS competition ON competition.id = f.competition_id
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
-        WHERE f.sport = 'football' AND f.status = 'scheduled'
-          AND f.scheduled_at >= ? AND f.scheduled_at < ? AND f.scheduled_at > ?
+        WHERE f.sport = 'football' AND f.status IN ('scheduled', 'live', 'finished')
+          AND f.scheduled_at >= ? AND f.scheduled_at < ?
           AND competition.name IS NOT NULL
         ORDER BY f.scheduled_at ASC LIMIT 500
-      `).bind(from, to, nowIso).all();
+      `).bind(from, to).all();
       const rows = result.results || [];
       const groups = new Map();
       for (const row of rows) {
@@ -392,15 +391,14 @@ async function api(request, env, url) {
         const settled = profileMatches.filter((match) => match.status === "finished" &&
           Number.isInteger(match.home_score) && Number.isInteger(match.away_score));
         const forecastByFixture = new Map(profileMatches
-          .filter((match) => match.status === "scheduled" && match.data_quality === "good" && Date.parse(match.scheduled_at) > now)
+          .filter((match) => ["scheduled", "live", "finished"].includes(match.status) && match.data_quality === "good")
           .map((match) => [match.fixture_id, match]));
         const upcoming = (dailyFixtures.results || []).filter((fixture) => fixture.competition === profile.competition)
           .map((fixture) => {
             const forecast = forecastByFixture.get(fixture.fixture_id);
             const sourceUpdatedAt = Date.parse(fixture.source_updated_at);
             const sourceFresh = Number.isFinite(sourceUpdatedAt) && now - sourceUpdatedAt <= 7 * 86400000 && sourceUpdatedAt <= now;
-            const eligible = fixture.data_quality === "good" && sourceFresh && forecast &&
-              fixture.scheduled_at > nowIso;
+            const eligible = fixture.data_quality === "good" && sourceFresh && forecast;
             const reason = fixture.data_quality !== "good"
               ? "Fixture data quality is not rated good; NO BET."
               : !sourceFresh

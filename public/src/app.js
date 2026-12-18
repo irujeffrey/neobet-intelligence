@@ -255,7 +255,7 @@
         if (!upcoming.length) {
           const none = document.createElement("p");
           none.className = "fixture-message";
-          none.textContent = "No remaining fixtures are scheduled in this competition today.";
+          none.textContent = "No fixtures were found for this competition today.";
           section.append(none);
         } else {
           const list = document.createElement("div");
