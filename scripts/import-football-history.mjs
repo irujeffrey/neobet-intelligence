@@ -1,18 +1,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-
-const PROVIDER_ID = "openfootball";
-const COMPETITIONS = [
-  { code: "en.1", name: "Premier League", calendarYear: false },
-  { code: "en.2", name: "Championship", calendarYear: false },
-  { code: "pt.1", name: "Primeira Liga", calendarYear: false },
-  { code: "it.1", name: "Serie A", calendarYear: false },
-  { code: "br.1", name: "Campeonato Brasileiro Série A", calendarYear: true },
-];
+import { BASE_URL, PROVIDER_ID, discoverCompetitions, seasonKeys } from "./football-competitions.mjs";
 const FIRST_YEAR = 2010;
 const LAST_YEAR = 2026;
-const BASE_URL = "https://raw.githubusercontent.com/openfootball/football.json/master";
 
 function sql(value) {
   if (value === null || value === undefined) return "NULL";
@@ -31,11 +22,6 @@ function isRegularLeagueMatch(match) {
   if (stage && !stage.includes("regular")) return false;
   if (/play[ -]?offs?|finals?|semi[ -]?finals?|quarter[ -]?finals?/.test(round)) return false;
   return true;
-}
-
-function seasonKeys(competition) {
-  return Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, index) => FIRST_YEAR + index)
-    .map((year) => competition.calendarYear ? String(year) : `${year}-${String(year + 1).slice(-2)}`);
 }
 
 async function fetchSeason(competition, season) {
@@ -58,12 +44,13 @@ async function fetchSeason(competition, season) {
 }
 
 async function main() {
+  const COMPETITIONS = await discoverCompetitions();
   const rows = [];
   const seasonCounts = [];
   const excludedIds = new Set();
   const todayUtc = new Date().toISOString().slice(0, 10);
   for (const competition of COMPETITIONS) {
-    for (const season of seasonKeys(competition)) {
+    for (const season of seasonKeys(competition, FIRST_YEAR, LAST_YEAR)) {
       const dataset = await fetchSeason(competition, season);
       let completed = 0;
       if (dataset) {
@@ -104,7 +91,7 @@ async function main() {
       throw new Error(`${competition.name} produced only ${seasonsWithResults} seasons with results; refusing to claim multi-league history is ready.`);
     }
   }
-  if (rows.length < 5000) {
+  if (rows.length < 5000 || COMPETITIONS.length < 6) {
     throw new Error(`Only ${rows.length} completed football results were prepared; refusing an unexpectedly small multi-league import.`);
   }
 

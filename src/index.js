@@ -267,13 +267,6 @@ async function api(request, env, url) {
 
   if (url.pathname === "/api/shadow-lab") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
-    const modelProfiles = [
-      { id: "football-poisson-dirichlet-shadow-0-1-0", competition: "Premier League" },
-      { id: "football-poisson-dirichlet-shadow-en-2-0-1-0", competition: "Championship" },
-      { id: "football-poisson-dirichlet-shadow-pt-1-0-1-0", competition: "Primeira Liga" },
-      { id: "football-poisson-dirichlet-shadow-it-1-0-1-0", competition: "Serie A" },
-      { id: "football-poisson-dirichlet-shadow-br-1-0-1-0", competition: "Campeonato Brasileiro Série A" },
-    ];
     const suppliedFrom = url.searchParams.get("from");
     const suppliedTo = url.searchParams.get("to");
     const todayParts = new Intl.DateTimeFormat("en-GB", {
@@ -292,6 +285,22 @@ async function api(request, env, url) {
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
     try {
+      const profileResult = await env.DB.prepare(`
+        SELECT id, model_name, calibration_method FROM model_versions
+        WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-poisson-dirichlet-shadow%'
+      `).all();
+      const legacyCompetitionNames = {
+        "football-poisson-dirichlet-shadow-0-1-0": "Premier League",
+        "football-poisson-dirichlet-shadow-en-2-0-1-0": "Championship",
+        "football-poisson-dirichlet-shadow-pt-1-0-1-0": "Primeira Liga",
+        "football-poisson-dirichlet-shadow-it-1-0-1-0": "Serie A",
+        "football-poisson-dirichlet-shadow-br-1-0-1-0": "Campeonato Brasileiro Série A",
+      };
+      const modelProfiles = (profileResult.results || []).map((profile) => ({
+        id: profile.id,
+        competition: String(profile.calibration_method || "").match(/competition=(.*)$/)?.[1] || legacyCompetitionNames[profile.id] || String(profile.calibration_method || "").split("; ").at(-1) || profile.model_name,
+      }));
+      if (!modelProfiles.length) return json({ error: "No football shadow models are available" }, 503);
       const ids = modelProfiles.map((profile) => `'${profile.id}'`).join(",");
       const result = await env.DB.prepare(`
         SELECT p.fixture_id, p.model_version_id, p.selection, p.probability, p.data_quality, p.created_at,

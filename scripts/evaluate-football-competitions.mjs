@@ -4,7 +4,6 @@ import path from "node:path";
 const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
-const COMPETITIONS = ["en.1", "en.2", "pt.1", "it.1", "br.1"];
 const OUTCOMES = ["home", "draw", "away"];
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
@@ -27,7 +26,6 @@ async function loadRows() {
           home_team, away_team, home_goals, away_goals
         FROM historical_match_results
         WHERE provider_id = 'openfootball'
-          AND competition_code IN (${COMPETITIONS.map((code) => `'${code}'`).join(",")})
         ORDER BY competition_code, match_date, season`,
     }),
     signal: AbortSignal.timeout(60000),
@@ -40,12 +38,15 @@ async function loadRows() {
   }
   const rows = payload.result?.[0]?.results;
   if (!Array.isArray(rows)) throw new Error("D1 returned no multi-competition history rows.");
-  return rows.filter((row) =>
-    COMPETITIONS.includes(row.competition_code) && typeof row.season === "string" &&
+  const validRows = rows.filter((row) =>
+    typeof row.competition_code === "string" && typeof row.season === "string" &&
     typeof row.match_date === "string" && typeof row.home_team === "string" &&
     typeof row.away_team === "string" && Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
     Number.isInteger(row.away_goals) && row.away_goals >= 0,
   );
+  const competitions = [...new Map(validRows.map((row) => [row.competition_code, row.competition_name || row.competition_code])).entries()]
+    .sort(([left], [right]) => left.localeCompare(right));
+  return { rows: validRows, competitions };
 }
 
 function seasonStart(season) { return Number(String(season).slice(0, 4)); }
@@ -278,11 +279,11 @@ function mdMetric(value) { return `${(value * 100).toFixed(2)}%`; }
 function mdScore(value) { return value.toFixed(4); }
 
 async function main() {
-  const allRows = await loadRows();
+  const loaded = await loadRows();
+  const allRows = loaded.rows;
   const results = [];
-  for (const code of COMPETITIONS) {
+  for (const [code, name] of loaded.competitions) {
     const rows = allRows.filter((row) => row.competition_code === code);
-    const name = rows[0]?.competition_name || code;
     const seasons = completedSeasons(rows);
     if (seasons.length < 3) {
       results.push({ code, competition: name, status: "SKIPPED_INSUFFICIENT_COMPLETE_SEASONS", complete_seasons: seasons });

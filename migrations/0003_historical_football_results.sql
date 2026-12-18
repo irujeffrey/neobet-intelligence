@@ -11,7 +11,7 @@ INSERT OR IGNORE INTO providers (
   'https://github.com/openfootball/football.json/blob/master/LICENSE.md',
   'approved', 1, 1, 0, 1,
   'Historical football results from OpenFootball (CC0 1.0)',
-  'CC0 public-domain dataset. This import is limited to completed English Premier League matches; source dates have no kickoff time. Review season coverage and data quality before model use.',
+  'CC0 public-domain dataset. The importer discovers league files from OpenFootball and stores completed regular-season results; source dates have no kickoff time. Review season coverage and data quality before model use.',
   '2026-11-06T00:00:00.000Z'
 );
 

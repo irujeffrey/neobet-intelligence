@@ -4,13 +4,6 @@ import path from "node:path";
 const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
-const MODEL_VERSION_IDS = [
-  "football-poisson-dirichlet-shadow-0-1-0",
-  "football-poisson-dirichlet-shadow-en-2-0-1-0",
-  "football-poisson-dirichlet-shadow-pt-1-0-1-0",
-  "football-poisson-dirichlet-shadow-it-1-0-1-0",
-  "football-poisson-dirichlet-shadow-br-1-0-1-0",
-];
 const OUTCOMES = ["home", "draw", "away"];
 const MIN_SHADOW_MATCHES = 100;
 
@@ -34,7 +27,10 @@ async function loadRows() {
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
         LEFT JOIN competitions AS competition ON competition.id = f.competition_id
-        WHERE p.model_version_id IN (${MODEL_VERSION_IDS.map((id) => `'${id}'`).join(",")})
+        WHERE p.model_version_id IN (
+          SELECT id FROM model_versions
+          WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-poisson-dirichlet-shadow%'
+        )
           AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
           AND p.market = '1X2' AND f.sport = 'football'
         ORDER BY f.scheduled_at ASC, p.selection ASC`,
@@ -114,7 +110,7 @@ function markdown(report) {
   const lines = [
     "# NeoBet football shadow forecast review",
     "",
-    `- **Models:** ${MODEL_VERSION_IDS.join(", ")} (unverified, shadow only)`,
+    `- **Models:** ${report.model_version_ids.join(", ") || "none"} (unverified, shadow only)`,
     `- **Draft forecast rows read:** ${report.draft_rows_read.toLocaleString()}`,
     `- **Complete, pre-kickoff forecast triples settled:** ${report.scored.matches.toLocaleString()}`,
     `- **Status:** ${report.status}`,
@@ -148,6 +144,7 @@ function markdown(report) {
 
 async function main() {
   const rows = await loadRows();
+  const modelVersionIds = [...new Set(rows.map((row) => row.model_version_id).filter(Boolean))].sort();
   const grouped = new Map();
   for (const row of rows) {
     if (row.market !== "1X2" || !OUTCOMES.includes(row.selection) ||
@@ -174,10 +171,10 @@ async function main() {
   const scored = score(matches);
   const report = {
     generated_at: new Date().toISOString(),
-    model_version_ids: MODEL_VERSION_IDS,
+    model_version_ids: modelVersionIds,
     draft_rows_read: rows.length,
     scored,
-    by_model: Object.fromEntries(MODEL_VERSION_IDS.map((modelVersionId) => {
+    by_model: Object.fromEntries(modelVersionIds.map((modelVersionId) => {
       const modelMatches = matches.filter((match) => match.model_version_id === modelVersionId);
       const modelScore = score(modelMatches);
       return [modelVersionId, {

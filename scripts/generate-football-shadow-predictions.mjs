@@ -7,13 +7,6 @@ const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
 const MODEL_NAME = "rolling-goal-rate-poisson-dirichlet-shadow";
 const MODEL_VERSION = "0.1.0";
-const COMPETITIONS = [
-  { code: "en.1", name: "Premier League", modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" },
-  { code: "en.2", name: "Championship", modelName: `${MODEL_NAME}-en-2`, modelVersionId: "football-poisson-dirichlet-shadow-en-2-0-1-0" },
-  { code: "pt.1", name: "Primeira Liga", modelName: `${MODEL_NAME}-pt-1`, modelVersionId: "football-poisson-dirichlet-shadow-pt-1-0-1-0" },
-  { code: "it.1", name: "Serie A", modelName: `${MODEL_NAME}-it-1`, modelVersionId: "football-poisson-dirichlet-shadow-it-1-0-1-0" },
-  { code: "br.1", name: "Campeonato Brasileiro Série A", modelName: `${MODEL_NAME}-br-1`, modelVersionId: "football-poisson-dirichlet-shadow-br-1-0-1-0" },
-];
 const OUTCOMES = ["home", "draw", "away"];
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
@@ -30,6 +23,12 @@ function sql(value) {
   if (value === null || value === undefined) return "NULL";
   if (typeof value === "number") return String(value);
   return `'${String(value).replaceAll("'", "''")}'`;
+}
+
+function competitionProfile(code, name) {
+  const slug = String(code).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
+  if (code === "en.1") return { code, name: name || code, modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" };
+  return { code, name: name || code, modelName: `${MODEL_NAME}-${slug}`, modelVersionId: `football-poisson-dirichlet-shadow-${slug}-0-1-0` };
 }
 
 function stableId(...parts) {
@@ -277,7 +276,7 @@ async function main() {
   const history = await queryD1(`
     SELECT competition_code, season, match_date, home_team, away_team, home_goals, away_goals
     FROM historical_match_results
-    WHERE provider_id = 'openfootball' AND competition_code IN (${COMPETITIONS.map(({ code }) => sql(code)).join(",")})
+    WHERE provider_id = 'openfootball'
     ORDER BY competition_code, match_date ASC, season ASC
   `);
   const validHistory = history.filter((row) =>
@@ -285,7 +284,9 @@ async function main() {
     typeof row.home_team === "string" && typeof row.away_team === "string" &&
     Number.isInteger(row.home_goals) && Number.isInteger(row.away_goals),
   );
-  const profiles = COMPETITIONS.map((competition) => {
+  const competitions = [...new Map(validHistory.map((row) => [row.competition_code, row.competition_name || row.competition_code])).entries()]
+    .map(([code, name]) => competitionProfile(code, name));
+  const profiles = competitions.map((competition) => {
     const rows = validHistory.filter((row) => row.competition_code === competition.code);
     const seasons = completedSeasons(rows);
     const calibrationSeasons = seasons.slice(-3);
@@ -317,7 +318,7 @@ async function main() {
     JOIN teams AS away ON away.id = f.away_team_id
     LEFT JOIN competitions AS competition ON competition.id = f.competition_id
     WHERE f.sport = 'football' AND f.status = 'scheduled'
-      AND competition.name IN (${COMPETITIONS.map(({ name }) => sql(name)).join(",")})
+      AND competition.name IN (${profiles.map(({ name }) => sql(name)).join(",") || "NULL"})
       AND f.scheduled_at >= ${sql(start)} AND f.scheduled_at < ${sql(end)}
     ORDER BY f.scheduled_at ASC
     LIMIT 500
@@ -329,7 +330,7 @@ async function main() {
       training_data_start, training_data_end
     ) VALUES (
       ${sql(profile.modelVersionId)}, 'football', ${sql(profile.modelName)}, ${sql(MODEL_VERSION)},
-      ${sql(`L2-regularized Dirichlet; shadow-only; ${profile.code}`)}, 'unverified',
+      ${sql(`L2-regularized Dirichlet; shadow-only; competition=${profile.name}`)}, 'unverified',
       ${sql(profile.trainingDataStart)}, ${sql(profile.trainingDataEnd)}
     );`);
   let preparedPredictions = 0;
