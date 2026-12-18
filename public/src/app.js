@@ -608,7 +608,7 @@
     }
   }
 
-  function renderMatchAnalysis(content) {
+  async function renderMatchAnalysis(content) {
     const target = content.querySelector("#selected-match-analysis");
     if (!target) return;
     if (!selectedFixture) {
@@ -652,7 +652,7 @@
 
     const probability = document.createElement("p");
     probability.className = "selected-match-probability";
-    probability.textContent = "Probability: unavailable — no calibrated prediction";
+    probability.textContent = "Calibrated probability: unavailable — experimental output only";
     const back = document.createElement("button");
     back.className = "button button-quiet selected-match-back";
     back.type = "button";
@@ -662,6 +662,49 @@
 
     panel.append(competition, teams, kickoff, decision, probability, back);
     target.replaceChildren(panel);
+    if (fixture.sport === "football") loadExperimentalMatchForecast(panel, fixture, probability);
+  }
+
+  async function loadExperimentalMatchForecast(panel, fixture, probability) {
+    const section = document.createElement("section");
+    section.className = "page-panel shadow-disclosure selected-match-experiment";
+    const heading = document.createElement("div");
+    heading.className = "shadow-league-heading";
+    const title = document.createElement("strong");
+    title.textContent = "Experimental model forecast";
+    const badge = document.createElement("span");
+    badge.className = "fixture-no-bet shadow-no-bet";
+    badge.textContent = "UNVERIFIED · NO BET";
+    heading.append(title, badge);
+    const detail = document.createElement("p");
+    detail.textContent = "Loading the unverified football estimate…";
+    section.append(heading, detail);
+    panel.append(section);
+    try {
+      const fixtureDate = new Date(fixture.scheduled_at);
+      const dayStart = new Date(fixtureDate);
+      dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const params = new URLSearchParams({ from: dayStart.toISOString(), to: dayEnd.toISOString() });
+      const response = await fetch(`/api/shadow-lab?${params}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Experimental forecast unavailable");
+      const result = await response.json();
+      const match = (Array.isArray(result.leagues) ? result.leagues : [])
+        .flatMap((league) => (Array.isArray(league.upcoming) ? league.upcoming : []).map((entry) => ({ ...entry, competition: league.competition })))
+        .find((entry) => entry.fixture_id === fixture.id);
+      if (!match) {
+        detail.textContent = "No experimental estimate is available for this fixture. The decision remains NO BET.";
+        return;
+      }
+      if (match.probabilities && ["home", "draw", "away"].includes(match.experimental_selection)) {
+        const selection = match.experimental_selection === "home" ? match.home_team : match.experimental_selection === "away" ? match.away_team : "Draw";
+        detail.textContent = `Model forecast: ${selection} · ${(match.probabilities[match.experimental_selection] * 100).toFixed(2)}%. Home ${ (match.probabilities.home * 100).toFixed(2)}% · Draw ${(match.probabilities.draw * 100).toFixed(2)}% · Away ${(match.probabilities.away * 100).toFixed(2)}%. This is unverified and not a betting recommendation.`;
+        probability.textContent = "Experimental probability shown for information only; no calibrated prediction is approved.";
+      } else detail.textContent = match.reason || "No eligible experimental estimate is available. The decision remains NO BET.";
+    } catch {
+      detail.textContent = "Experimental estimate could not be loaded. The decision remains NO BET.";
+    }
   }
 
   let toastTimer;

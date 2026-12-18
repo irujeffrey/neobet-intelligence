@@ -40,7 +40,7 @@ jobs:
           node --check scripts/verify-football-shadow-predictions.mjs
 
       - name: Test workflow contract and dynamic competition discovery
-        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/model-lab-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs
+        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/model-lab-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs
 
       - name: Check the website responds
         shell: bash
