@@ -12,7 +12,14 @@ function competitionModelIdentity(code) {
   if (!slug) throw new Error(`Invalid OpenFootball competition code: ${code}`);
   // Preserve the existing Premier League model identity so previous audit rows
   // and the first model version remain compatible.
-  if (code === "en.1") return { modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" };
+  const legacyIdentities = {
+    "en.1": { modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" },
+    "en.2": { modelName: `${MODEL_NAME}-en-2`, modelVersionId: "football-poisson-dirichlet-shadow-en-2-0-1-0" },
+    "pt.1": { modelName: `${MODEL_NAME}-pt-1`, modelVersionId: "football-poisson-dirichlet-shadow-pt-1-0-1-0" },
+    "it.1": { modelName: `${MODEL_NAME}-it-1`, modelVersionId: "football-poisson-dirichlet-shadow-it-1-0-1-0" },
+    "br.1": { modelName: `${MODEL_NAME}-br-1`, modelVersionId: "football-poisson-dirichlet-shadow-br-1-0-1-0" },
+  };
+  if (legacyIdentities[code]) return legacyIdentities[code];
   return {
     modelName: `${MODEL_NAME}-${slug}`,
     modelVersionId: `football-poisson-dirichlet-shadow-${slug}-${createHash("sha256").update(code).digest("hex").slice(0, 8)}-0-1-0`,
