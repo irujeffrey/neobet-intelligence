@@ -4,7 +4,6 @@ import path from "node:path";
 const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
-const COMPETITIONS = ["en.1", "en.2", "pt.1", "it.1", "br.1"];
 const OUTCOMES = ["home", "draw", "away"];
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
@@ -27,7 +26,7 @@ async function loadRows() {
           home_team, away_team, home_goals, away_goals
         FROM historical_match_results
         WHERE provider_id = 'openfootball'
-          AND competition_code IN (${COMPETITIONS.map((code) => `'${code}'`).join(",")})
+          AND competition_code IS NOT NULL AND competition_code <> ''
         ORDER BY competition_code, match_date, season`,
     }),
     signal: AbortSignal.timeout(60000),
@@ -41,7 +40,8 @@ async function loadRows() {
   const rows = payload.result?.[0]?.results;
   if (!Array.isArray(rows)) throw new Error("D1 returned no multi-competition history rows.");
   return rows.filter((row) =>
-    COMPETITIONS.includes(row.competition_code) && typeof row.season === "string" &&
+    typeof row.competition_code === "string" && row.competition_code.length > 0 &&
+    typeof row.season === "string" &&
     typeof row.match_date === "string" && typeof row.home_team === "string" &&
     typeof row.away_team === "string" && Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
     Number.isInteger(row.away_goals) && row.away_goals >= 0,
@@ -280,8 +280,13 @@ function mdScore(value) { return value.toFixed(4); }
 async function main() {
   const allRows = await loadRows();
   const results = [];
-  for (const code of COMPETITIONS) {
-    const rows = allRows.filter((row) => row.competition_code === code);
+  const competitionGroups = new Map();
+  for (const row of allRows) {
+    if (!competitionGroups.has(row.competition_code)) competitionGroups.set(row.competition_code, []);
+    competitionGroups.get(row.competition_code).push(row);
+  }
+  const registry = [...competitionGroups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  for (const [code, rows] of registry) {
     const name = rows[0]?.competition_name || code;
     const seasons = completedSeasons(rows);
     if (seasons.length < 3) {
@@ -307,6 +312,8 @@ async function main() {
   const report = {
     generated_at: new Date().toISOString(),
     source_match_count: allRows.length,
+    registry_mode: "dynamic_from_openfootball_historical_match_results",
+    discovered_competition_count: competitionGroups.size,
     method: "For each competition, use its own completed result history; fit regularized Dirichlet on the two latest complete seasons before the most recent complete season; score the untouched latest complete season chronologically.",
     publication_status: "evaluation_only_not_approved_for_publication",
     competitions: results,
