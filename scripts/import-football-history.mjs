@@ -48,6 +48,7 @@ async function main() {
   const rows = [];
   const seasonCounts = [];
   const excludedIds = new Set();
+  const skippedCompetitions = [];
   const todayUtc = new Date().toISOString().slice(0, 10);
   for (const competition of COMPETITIONS) {
     for (const season of seasonKeys(competition, FIRST_YEAR, LAST_YEAR)) {
@@ -85,14 +86,17 @@ async function main() {
     }
   }
 
+  const importedCompetitions = [];
   for (const competition of COMPETITIONS) {
     const seasonsWithResults = seasonCounts.filter((item) => item.competition_code === competition.code && item.completed_matches > 0).length;
     if (seasonsWithResults < 3) {
-      throw new Error(`${competition.name} produced only ${seasonsWithResults} seasons with results; refusing to claim multi-league history is ready.`);
+      skippedCompetitions.push({ ...competition, reason: `Only ${seasonsWithResults} seasons with results; at least 3 are required.` });
+      continue;
     }
+    importedCompetitions.push(competition);
   }
-  if (rows.length < 5000 || COMPETITIONS.length < 6) {
-    throw new Error(`Only ${rows.length} completed football results were prepared; refusing an unexpectedly small multi-league import.`);
+  if (rows.length < 5000 || importedCompetitions.length < 6) {
+    throw new Error(`Only ${rows.length} completed football results were prepared across ${importedCompetitions.length} eligible competitions; refusing an unexpectedly small multi-league import.`);
   }
 
   const columns = [
@@ -122,7 +126,8 @@ async function main() {
   const resultPath = path.join(runnerTemp, "neobet-football-history-result.json");
   fs.writeFileSync(sqlPath, `${statements.join("\n\n")}\n`, { encoding: "utf8", mode: 0o600 });
   fs.writeFileSync(resultPath, JSON.stringify({
-    provider: PROVIDER_ID, competitions: COMPETITIONS, total_completed_matches: rows.length,
+    provider: PROVIDER_ID, competitions: COMPETITIONS, imported_competitions: importedCompetitions,
+    skipped_competitions: skippedCompetitions, total_completed_matches: rows.length,
     excluded_non_regular_matches: excludedIds.size, seasons: seasonCounts,
   }), { encoding: "utf8", mode: 0o600 });
   console.log(`Prepared ${rows.length} completed football results across ${COMPETITIONS.length} competitions and ${seasonCounts.length} season sources.`);

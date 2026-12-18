@@ -18,6 +18,7 @@ const KNOWN_NAMES = {
 };
 
 const CALENDAR_YEAR_CODES = new Set(["br.1", "cl.1", "co.1", "fi.1", "ie.1", "jp.1", "kr.1", "mx.1", "no.1", "se.1", "us.1", "uy.1"]);
+const FALLBACK_CODES = ["be.1", "br.1", "de.1", "en.1", "en.2", "es.1", "fr.1", "it.1", "nl.1", "pt.1", "tr.1", "us.1"];
 
 function competitionName(code) {
   return KNOWN_NAMES[code] || code.split(".").map((part, index) => index ? `Division ${part}` : part.toUpperCase()).join(" ");
@@ -35,12 +36,18 @@ export function competitionCodesFromTree(tree) {
 }
 
 export async function discoverCompetitions() {
-  const response = await fetch(TREE_URL, { headers: { "user-agent": "NeoBet-history-importer" }, signal: AbortSignal.timeout(30000) });
-  if (!response.ok) throw new Error(`OpenFootball competition discovery returned HTTP ${response.status}`);
-  const tree = await response.json();
-  const codes = competitionCodesFromTree(tree.tree);
-  if (!codes.length) throw new Error("OpenFootball discovery found no league competition files.");
-  return codes.map((code) => ({ code, name: competitionName(code), calendarYear: CALENDAR_YEAR_CODES.has(code) }));
+  try {
+    const response = await fetch(TREE_URL, { headers: { accept: "application/vnd.github+json", "user-agent": "NeoBet-history-importer" }, signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const tree = await response.json();
+    const codes = competitionCodesFromTree(tree.tree);
+    if (codes.length) return codes.map((code) => ({ code, name: competitionName(code), calendarYear: CALENDAR_YEAR_CODES.has(code) }));
+    throw new Error("no league files found in repository tree");
+  } catch (error) {
+    const fallback = FALLBACK_CODES.map((code) => ({ code, name: competitionName(code), calendarYear: CALENDAR_YEAR_CODES.has(code) }));
+    console.warn(`OpenFootball competition discovery unavailable (${error.message}); using ${fallback.length} configured league fallbacks.`);
+    return fallback;
+  }
 }
 
-export { BASE_URL, PROVIDER_ID };
+export { BASE_URL, FALLBACK_CODES, PROVIDER_ID };
