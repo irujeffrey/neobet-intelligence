@@ -46,6 +46,18 @@
   }
 
   const pageNames = { home: "Overview", football: "Football centre", basketball: "Basketball centre", picks: "Best picks", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "Admin dashboard" };
+  function refreshOverviewClock() {
+    const now = new Date();
+    const dateText = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now).toUpperCase();
+    const clockText = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(now);
+    const hour = now.getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    document.querySelectorAll("[data-overview-date]").forEach((element) => { element.textContent = dateText; });
+    document.querySelectorAll("[data-overview-clock]").forEach((element) => { element.textContent = clockText; });
+    document.querySelectorAll("[data-overview-greeting]").forEach((element) => { element.textContent = greeting; });
+  }
+  refreshOverviewClock();
+  window.setInterval(refreshOverviewClock, 1000);
   const homeMarkup = document.getElementById("page-content").innerHTML;
   let selectedFixture = null;
   const emptyNotice = (label, title, body) => `<div class="page-empty"><div class="page-empty-mark">✳</div><div><div class="empty-label"><span></span> ${label}</div><h3>${title}</h3><p>${body}</p></div></div>`;
