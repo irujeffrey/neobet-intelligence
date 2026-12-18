@@ -15,7 +15,7 @@ function competitionModelIdentity(code) {
   if (code === "en.1") return { modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" };
   return {
     modelName: `${MODEL_NAME}-${slug}`,
-    modelVersionId: `football-poisson-dirichlet-shadow-${slug}-0-1-0`,
+    modelVersionId: `football-poisson-dirichlet-shadow-${slug}-${createHash("sha256").update(code).digest("hex").slice(0, 8)}-0-1-0`,
   };
 }
 
