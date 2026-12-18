@@ -93,6 +93,9 @@
     if (page === "football") loadSportFixtures(content, "football");
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
+    if (page === "performance") loadPerformance(content);
+    if (page === "audit") loadAudit(content);
+    if (page === "admin") loadAdmin(content);
     if (page === "match-analysis") renderMatchAnalysis(content);
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
@@ -182,6 +185,9 @@
     if (page === "football") loadSportFixtures(content, "football");
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
+    if (page === "performance") loadPerformance(content);
+    if (page === "audit") loadAudit(content);
+    if (page === "admin") loadAdmin(content);
     if (page === "match-analysis") renderMatchAnalysis(content);
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
@@ -341,6 +347,19 @@
       const result = await response.json();
       const matches = (Array.isArray(result.leagues) ? result.leagues : []).flatMap((league) =>
         (Array.isArray(league.upcoming) ? league.upcoming : []).map((match) => ({ ...match, competition: league.competition })));
+      const overviewStats = document.querySelectorAll(".stats-grid")[0]?.children;
+      if (overviewStats?.length >= 2) {
+        overviewStats[0].querySelector(".stat-value").textContent = String(matches.length);
+        overviewStats[0].querySelector(".stat-foot").textContent = "Experimental NO BET lineups";
+        const probabilities = matches.flatMap((match) => match.probabilities ? Object.values(match.probabilities).filter(Number.isFinite) : []);
+        const best = probabilities.length ? Math.max(...probabilities) : null;
+        overviewStats[1].querySelector(".stat-value").textContent = best === null ? "—%" : `${(best * 100).toFixed(1)}%`;
+        overviewStats[1].querySelector(".stat-foot").textContent = "Unverified model estimate";
+      }
+      document.querySelectorAll(".sport-tab").forEach((tab) => {
+        const count = tab.dataset.sport === "football" ? matches.length : 0;
+        tab.querySelector("span").textContent = tab.dataset.sport === "all" ? matches.length : count;
+      });
       target.replaceChildren();
       const heading = document.createElement("div");
       heading.className = "panel-heading";
@@ -363,6 +382,7 @@
       for (const match of matches.slice(0, 30)) {
         const card = document.createElement("article");
         card.className = "shadow-forecast-card";
+        card.dataset.sport = "football";
         const teams = document.createElement("strong");
         teams.textContent = `${match.home_team || "Home"} vs ${match.away_team || "Away"}`;
         const time = document.createElement("time");
@@ -386,12 +406,29 @@
         list.append(card);
       }
       target.append(list);
+      bindOverviewTabs();
     } catch {
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";
       error.textContent = "Today’s experimental lineups could not be loaded. They remain NO BET.";
       target.replaceChildren(error);
     }
+  }
+
+  function bindOverviewTabs() {
+    document.querySelectorAll(".sport-tab").forEach((tab) => {
+      tab.onclick = () => {
+        document.querySelectorAll(".sport-tab").forEach((other) => {
+          const selected = other === tab;
+          other.classList.toggle("selected", selected);
+          other.setAttribute("aria-selected", String(selected));
+        });
+        const filter = tab.dataset.sport;
+        document.querySelectorAll("#overview-lineup .shadow-forecast-card").forEach((card) => {
+          card.hidden = filter !== "all" && card.dataset.sport !== filter;
+        });
+      };
+    });
   }
 
   async function loadBasketballExperiment(content) {
@@ -606,6 +643,86 @@
       retry.addEventListener("click", () => loadSportFixtures(content, sport));
       list.replaceChildren(error, retry);
     }
+  }
+
+  function pageHeading(kicker, title, description) {
+    const intro = document.createElement("div"); intro.className = "page-intro";
+    const copy = document.createElement("div");
+    const eyebrow = document.createElement("div"); eyebrow.className = "eyebrow"; eyebrow.textContent = kicker;
+    const heading = document.createElement("h1"); heading.textContent = title;
+    const subhead = document.createElement("p"); subhead.className = "subhead"; subhead.textContent = description;
+    copy.append(eyebrow, heading, subhead); intro.append(copy); return intro;
+  }
+
+  function pagePanel(title, body) {
+    const panel = document.createElement("section"); panel.className = "page-panel";
+    const heading = document.createElement("h2"); heading.textContent = title; panel.append(heading);
+    if (body) { const copy = document.createElement("p"); copy.className = "panel-copy"; copy.textContent = body; panel.append(copy); }
+    return panel;
+  }
+
+  async function loadPerformance(content) {
+    const heading = pageHeading("TRACK RECORD", "Performance", "A transparent record of published predictions and settled outcomes.");
+    content.replaceChildren(heading, pagePanel("Loading performance", "Reading published prediction and settlement records…"));
+    try {
+      const response = await fetch("/api/performance", { cache: "no-store" });
+      if (!response.ok) throw new Error("Performance unavailable");
+      const predictions = (await response.json()).predictions || [];
+      const settled = predictions.filter((item) => ["win", "loss", "push", "void"].includes(item.settlement_result));
+      const wins = settled.filter((item) => item.settlement_result === "win").length;
+      const accuracy = settled.length ? `${((wins / settled.length) * 100).toFixed(1)}%` : "—";
+      const stats = document.createElement("section"); stats.className = "stats-grid page-stats";
+      [["PUBLISHED PREDICTIONS", predictions.length, "Published records"], ["SETTLED PREDICTIONS", settled.length, "Verified outcomes"], ["ACCURACY", accuracy, "Wins / settled records"], ["STATUS", settled.length ? "TRACKING" : "WAITING", "No predictions are fabricated"]].forEach(([label, value, foot]) => {
+        const card = document.createElement("article"); card.className = "stat-card";
+        const name = document.createElement("div"); name.className = "stat-heading"; name.textContent = label;
+        const number = document.createElement("div"); number.className = "stat-value"; number.textContent = String(value);
+        const detail = document.createElement("div"); detail.className = "stat-foot muted"; detail.textContent = foot;
+        card.append(name, number, detail); stats.append(card);
+      });
+      const panel = pagePanel("Published prediction record", settled.length ? "Settled results are shown only after a verified outcome is recorded." : "No published or settled predictions are available yet. The system will show records here when they exist.");
+      content.replaceChildren(heading, stats, panel);
+    } catch { content.replaceChildren(heading, pagePanel("Performance unavailable", "The performance service could not be reached. No results are being inferred.")); }
+  }
+
+  async function loadAudit(content) {
+    const heading = pageHeading("PERMANENT RECORD", "Prediction audit", "Original timestamps, model versions, and settlement outcomes.");
+    content.replaceChildren(heading, pagePanel("Loading audit history", "Reading the immutable prediction event record…"));
+    try {
+      const response = await fetch("/api/audit", { cache: "no-store" });
+      if (!response.ok) throw new Error("Audit unavailable");
+      const events = (await response.json()).events || [];
+      const panel = pagePanel("Audit events", events.length ? "Every listed event came from the prediction audit trail." : "No audit events have been recorded yet. Draft shadow forecasts are not treated as published predictions.");
+      if (events.length) {
+        const list = document.createElement("div"); list.className = "sports-fixture-list";
+        events.slice(0, 100).forEach((event) => {
+          const row = document.createElement("article"); row.className = "fixture-card";
+          const title = document.createElement("strong"); title.textContent = `${event.event_type} · ${event.home_team || "Home"} vs ${event.away_team || "Away"}`;
+          const detail = document.createElement("small"); detail.textContent = `${event.sport} · ${event.model_name || "Model unavailable"} · ${event.event_at || "Time unavailable"}`;
+          row.append(title, detail); list.append(row);
+        }); panel.append(list);
+      }
+      content.replaceChildren(heading, panel);
+    } catch { content.replaceChildren(heading, pagePanel("Audit unavailable", "The audit service could not be reached. No records are being fabricated.")); }
+  }
+
+  async function loadAdmin(content) {
+    const heading = pageHeading("PRIVATE OPERATIONS", "Admin dashboard", "Provider status, data quality, and system operations.");
+    content.replaceChildren(heading, pagePanel("Loading operations", "Checking database and provider health…"));
+    try {
+      const [healthResponse, statusResponse] = await Promise.all([fetch("/api/health", { cache: "no-store" }), fetch("/api/data-status", { cache: "no-store" })]);
+      const health = healthResponse.ok ? await healthResponse.json() : { database: "unavailable" };
+      const providers = statusResponse.ok ? ((await statusResponse.json()).providers || []) : [];
+      const panel = pagePanel("System status", `Database: ${health.database || "unknown"}. Provider runs are read-only here; updates run through GitHub Actions.`);
+      const list = document.createElement("div"); list.className = "sports-fixture-list";
+      providers.forEach((provider) => {
+        const row = document.createElement("article"); row.className = "fixture-card";
+        const title = document.createElement("strong"); title.textContent = provider.provider || "Provider";
+        const detail = document.createElement("small"); detail.textContent = `${provider.status || "unknown"} · ${provider.records_received || 0} records · last started ${provider.started_at || "unknown"}`;
+        row.append(title, detail); list.append(row);
+      });
+      if (!providers.length) list.append(pagePanel("No provider runs", "Run the appropriate GitHub Actions sync workflow to populate provider status."));
+      panel.append(list); content.replaceChildren(heading, panel);
+    } catch { content.replaceChildren(heading, pagePanel("Operations unavailable", "The health service could not be reached.")); }
   }
 
   async function renderMatchAnalysis(content) {

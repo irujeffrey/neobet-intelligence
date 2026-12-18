@@ -84,6 +84,47 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/performance") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    try {
+      const result = await env.DB.prepare(`
+        SELECT p.id, p.sport, p.market, p.selection, p.probability, p.model_name, p.model_version,
+          p.published_at, f.scheduled_at, f.home_score, f.away_score,
+          home.name AS home_team, away.name AS away_team, s.result AS settlement_result, s.settled_at
+        FROM predictions AS p
+        JOIN fixtures AS f ON f.id = p.fixture_id
+        JOIN teams AS home ON home.id = f.home_team_id
+        JOIN teams AS away ON away.id = f.away_team_id
+        LEFT JOIN prediction_settlements AS s ON s.prediction_id = p.id
+        WHERE p.status = 'published'
+        ORDER BY p.published_at DESC LIMIT 500
+      `).all();
+      return json({ predictions: result.results || [] });
+    } catch {
+      return json({ error: "Performance data is temporarily unavailable" }, 503);
+    }
+  }
+
+  if (url.pathname === "/api/audit") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    try {
+      const result = await env.DB.prepare(`
+        SELECT a.id, a.prediction_id, a.event_type, a.event_at, a.decision, a.probability,
+          a.model_name, a.model_version, a.data_quality, a.settlement_result,
+          p.sport, p.market, f.scheduled_at, home.name AS home_team, away.name AS away_team
+        FROM prediction_audit_events AS a
+        JOIN predictions AS p ON p.id = a.prediction_id
+        JOIN fixtures AS f ON f.id = p.fixture_id
+        JOIN teams AS home ON home.id = f.home_team_id
+        JOIN teams AS away ON away.id = f.away_team_id
+        ORDER BY a.event_at DESC LIMIT 500
+      `).all();
+      return json({ events: result.results || [] });
+    } catch {
+      return json({ error: "Audit data is temporarily unavailable" }, 503);
+    }
+  }
+
   if (url.pathname === "/api/fixtures") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
 
