@@ -7,13 +7,40 @@ const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
 const MODEL_NAME = "rolling-goal-rate-poisson-dirichlet-shadow";
 const MODEL_VERSION = "0.1.0";
-const COMPETITIONS = [
-  { code: "en.1", name: "Premier League", modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" },
-  { code: "en.2", name: "Championship", modelName: `${MODEL_NAME}-en-2`, modelVersionId: "football-poisson-dirichlet-shadow-en-2-0-1-0" },
-  { code: "pt.1", name: "Primeira Liga", modelName: `${MODEL_NAME}-pt-1`, modelVersionId: "football-poisson-dirichlet-shadow-pt-1-0-1-0" },
-  { code: "it.1", name: "Serie A", modelName: `${MODEL_NAME}-it-1`, modelVersionId: "football-poisson-dirichlet-shadow-it-1-0-1-0" },
-  { code: "br.1", name: "Campeonato Brasileiro Série A", modelName: `${MODEL_NAME}-br-1`, modelVersionId: "football-poisson-dirichlet-shadow-br-1-0-1-0" },
-];
+function competitionModelIdentity(code) {
+  const slug = String(code).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!slug) throw new Error(`Invalid OpenFootball competition code: ${code}`);
+  // Preserve the existing Premier League model identity so previous audit rows
+  // and the first model version remain compatible.
+  const legacyIdentities = {
+    "en.1": { modelName: MODEL_NAME, modelVersionId: "football-poisson-dirichlet-shadow-0-1-0" },
+    "en.2": { modelName: `${MODEL_NAME}-en-2`, modelVersionId: "football-poisson-dirichlet-shadow-en-2-0-1-0" },
+    "pt.1": { modelName: `${MODEL_NAME}-pt-1`, modelVersionId: "football-poisson-dirichlet-shadow-pt-1-0-1-0" },
+    "it.1": { modelName: `${MODEL_NAME}-it-1`, modelVersionId: "football-poisson-dirichlet-shadow-it-1-0-1-0" },
+    "br.1": { modelName: `${MODEL_NAME}-br-1`, modelVersionId: "football-poisson-dirichlet-shadow-br-1-0-1-0" },
+  };
+  if (legacyIdentities[code]) return legacyIdentities[code];
+  return {
+    modelName: `${MODEL_NAME}-${slug}`,
+    modelVersionId: `football-poisson-dirichlet-shadow-${slug}-${createHash("sha256").update(code).digest("hex").slice(0, 8)}-0-1-0`,
+  };
+}
+
+function buildCompetitionRegistry(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!row.competition_code) continue;
+    if (!groups.has(row.competition_code)) groups.set(row.competition_code, new Map());
+    const names = groups.get(row.competition_code);
+    const name = typeof row.competition_name === "string" && row.competition_name.trim()
+      ? row.competition_name.trim() : row.competition_code;
+    names.set(name, (names.get(name) || 0) + 1);
+  }
+  return [...groups.entries()].map(([code, names]) => {
+    const [name] = [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    return { code, name, ...competitionModelIdentity(code) };
+  }).sort((a, b) => a.code.localeCompare(b.code));
+}
 const OUTCOMES = ["home", "draw", "away"];
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
@@ -275,16 +302,22 @@ function insertPrediction(row) {
 
 async function main() {
   const history = await queryD1(`
-    SELECT competition_code, season, match_date, home_team, away_team, home_goals, away_goals
+    SELECT competition_code, competition_name, season, match_date,
+      home_team, away_team, home_goals, away_goals
     FROM historical_match_results
-    WHERE provider_id = 'openfootball' AND competition_code IN (${COMPETITIONS.map(({ code }) => sql(code)).join(",")})
+    WHERE provider_id = 'openfootball'
+      AND competition_code IS NOT NULL AND competition_code <> ''
     ORDER BY competition_code, match_date ASC, season ASC
   `);
   const validHistory = history.filter((row) =>
+    typeof row.competition_code === "string" && row.competition_code.trim().length > 0 &&
     typeof row.season === "string" && typeof row.match_date === "string" &&
     typeof row.home_team === "string" && typeof row.away_team === "string" &&
-    Number.isInteger(row.home_goals) && Number.isInteger(row.away_goals),
+    Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
+    Number.isInteger(row.away_goals) && row.away_goals >= 0,
   );
+  if (!validHistory.length) throw new Error("No valid OpenFootball competition history is available; refusing to generate an empty registry.");
+  const COMPETITIONS = buildCompetitionRegistry(validHistory);
   const profiles = COMPETITIONS.map((competition) => {
     const rows = validHistory.filter((row) => row.competition_code === competition.code);
     const seasons = completedSeasons(rows);
@@ -365,6 +398,8 @@ async function main() {
   const summary = {
     model_name: MODEL_NAME,
     model_version: MODEL_VERSION,
+    registry_mode: "dynamic_from_openfootball_historical_match_results",
+    discovered_competition_count: COMPETITIONS.length,
     model_status: "unverified_shadow_only",
     calibration_method: "L2-regularized Dirichlet on rolling Poisson 1X2 probabilities",
     competitions: profiles.map((profile) => ({
@@ -378,7 +413,7 @@ async function main() {
       upcoming_fixtures: fixtures.filter((fixture) => fixture.competition === profile.name).length,
     })),
     draft_no_bet_prediction_rows_prepared: preparedPredictions,
-    note: "Predictions are draft, decision=no_bet, calibrated=0, and are not returned by the public predictions API.",
+    note: "Predictions are draft, decision=no_bet, calibrated=0, and are not returned by the public predictions API. Competition discovery is limited to codes present in the configured OpenFootball history feed.",
   };
   const summaryPath = path.join(outputDir, "neobet-football-shadow-summary.json");
   fs.writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });

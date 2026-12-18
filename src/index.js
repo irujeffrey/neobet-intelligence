@@ -267,13 +267,9 @@ async function api(request, env, url) {
 
   if (url.pathname === "/api/shadow-lab") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
-    const modelProfiles = [
-      { id: "football-poisson-dirichlet-shadow-0-1-0", competition: "Premier League" },
-      { id: "football-poisson-dirichlet-shadow-en-2-0-1-0", competition: "Championship" },
-      { id: "football-poisson-dirichlet-shadow-pt-1-0-1-0", competition: "Primeira Liga" },
-      { id: "football-poisson-dirichlet-shadow-it-1-0-1-0", competition: "Serie A" },
-      { id: "football-poisson-dirichlet-shadow-br-1-0-1-0", competition: "Campeonato Brasileiro Série A" },
-    ];
+    // The model registry is data-driven: only competition/model pairs with persisted
+    // football shadow forecasts are registered. New competitions require no code edit.
+    let modelProfiles = [];
     const suppliedFrom = url.searchParams.get("from");
     const suppliedTo = url.searchParams.get("to");
     const todayParts = new Intl.DateTimeFormat("en-GB", {
@@ -292,7 +288,18 @@ async function api(request, env, url) {
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
     try {
-      const ids = modelProfiles.map((profile) => `'${profile.id}'`).join(",");
+      const registryResult = await env.DB.prepare(`
+        SELECT p.model_version_id AS id, competition.name AS competition
+        FROM predictions AS p
+        JOIN fixtures AS f ON f.id = p.fixture_id
+        JOIN competitions AS competition ON competition.id = f.competition_id
+        WHERE p.sport = 'football' AND p.market = '1X2'
+          AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
+          AND p.model_version_id LIKE 'football-%'
+        GROUP BY p.model_version_id, competition.name
+        ORDER BY competition.name, p.model_version_id
+      `).all();
+      modelProfiles = registryResult.results || [];
       const result = await env.DB.prepare(`
         SELECT p.fixture_id, p.model_version_id, p.selection, p.probability, p.data_quality, p.created_at,
           f.scheduled_at, f.status, f.home_score, f.away_score,
@@ -302,7 +309,7 @@ async function api(request, env, url) {
         LEFT JOIN competitions AS competition ON competition.id = f.competition_id
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
-        WHERE p.model_version_id IN (${ids}) AND p.sport = 'football'
+        WHERE p.model_version_id IN (SELECT DISTINCT model_version_id FROM predictions WHERE sport = 'football' AND market = '1X2' AND status = 'draft' AND decision = 'no_bet' AND calibrated = 0 AND model_version_id LIKE 'football-%') AND p.sport = 'football'
           AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
           AND p.market = '1X2'
         ORDER BY f.scheduled_at DESC
@@ -439,6 +446,8 @@ async function api(request, env, url) {
           metrics: score([]), upcoming });
       }
       return json({ generated_at: new Date().toISOString(), day_from: from, day_to: to,
+        registry: { mode: "dynamic_from_persisted_shadow_models", registered_model_competitions: knownCompetitions.size,
+          registered_models: modelProfiles.length, fixture_competitions_without_models: additionalCompetitions.size },
         publication_status: "public experimental model leans; every fixture remains NO BET",
         safeguards: { requires_good_data_quality: true, max_source_age_days: 7, calibrated: false, approved_for_betting: false },
         leagues });
