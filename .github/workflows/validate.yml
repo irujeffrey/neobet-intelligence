@@ -35,6 +35,12 @@ jobs:
           node --check scripts/evaluate-basketball-shadow-predictions.mjs
           node --check scripts/evaluate-football-competitions.mjs
           node --check scripts/import-football-history.mjs
+          node --check scripts/football-competitions.mjs
+          node --check scripts/verify-football-history.mjs
+          node --check scripts/verify-football-shadow-predictions.mjs
+
+      - name: Test workflow contract and dynamic competition discovery
+        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs
 
       - name: Check the website responds
         shell: bash

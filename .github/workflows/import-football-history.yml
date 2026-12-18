@@ -3,10 +3,15 @@ name: Import NeoBet football history
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 5 * * *"
+    # 05:00 Africa/Lagos (UTC+1).
+    - cron: "0 4 * * *"
 
 permissions:
   contents: read
+
+concurrency:
+  group: neobet-football-pipeline-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   import:
@@ -32,12 +37,49 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-football-history.sql
 
-      - name: Verify imported seasons in remote D1
+      - name: Verify imported history in remote D1
+        run: node scripts/verify-football-history.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+          RESULT_FILE: ${{ runner.temp }}/neobet-football-history-result.json
+
+      - name: Evaluate every imported competition
+        run: node scripts/evaluate-football-competitions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+
+      - name: Upload competition evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: neobet-football-competition-evaluation-${{ github.run_id }}
+          path: ${{ runner.temp }}/neobet-football-competition-evaluation.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Generate draft football shadow predictions from imported history
+        run: node scripts/generate-football-shadow-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+
+      - name: Persist draft football shadow predictions in remote D1
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: d1 execute neobet-intelligence-db --remote --command "SELECT competition_name, competition_code, season, COUNT(*) AS completed_matches FROM historical_match_results GROUP BY competition_code, competition_name, season ORDER BY competition_name, season;"
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-football-shadow-predictions.sql
+
+      - name: Verify persisted football shadow rows and safeguards
+        run: node scripts/verify-football-shadow-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
 
       - name: Summarize history import
         if: always()

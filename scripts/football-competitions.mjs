@@ -28,15 +28,19 @@ export function seasonKeys(competition, firstYear, lastYear) {
     .map((year) => competition.calendarYear ? String(year) : `${year}-${String(year + 1).slice(-2)}`);
 }
 
+export function competitionCodesFromTree(tree) {
+  return [...new Set((tree || [])
+    .map((entry) => String(entry.path || "").match(/(?:^|\/)\d{4}(?:-\d{2})?\/([a-z]{2}\.\d+)\.json$/i)?.[1]?.toLowerCase())
+    .filter((code) => Boolean(code && (/^\w{2}\.1$/.test(code) || code === "en.2"))))].sort();
+}
+
 export async function discoverCompetitions() {
   const response = await fetch(TREE_URL, { headers: { "user-agent": "NeoBet-history-importer" }, signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`OpenFootball competition discovery returned HTTP ${response.status}`);
   const tree = await response.json();
-  const codes = new Set((tree.tree || [])
-    .map((entry) => String(entry.path || "").match(/(?:^|\/)\d{4}(?:-\d{2})?\/([a-z]{2}\.\d+)\.json$/i)?.[1]?.toLowerCase())
-    .filter((code) => Boolean(code && (/^\w{2}\.1$/.test(code) || code === "en.2"))));
-  if (!codes.size) throw new Error("OpenFootball discovery found no league competition files.");
-  return [...codes].sort().map((code) => ({ code, name: competitionName(code), calendarYear: CALENDAR_YEAR_CODES.has(code) }));
+  const codes = competitionCodesFromTree(tree.tree);
+  if (!codes.length) throw new Error("OpenFootball discovery found no league competition files.");
+  return codes.map((code) => ({ code, name: competitionName(code), calendarYear: CALENDAR_YEAR_CODES.has(code) }));
 }
 
 export { BASE_URL, PROVIDER_ID };

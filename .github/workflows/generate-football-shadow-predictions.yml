@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: neobet-football-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   shadow-predictions:
     name: Save unpublished NO BET forecasts
@@ -39,8 +43,8 @@ jobs:
           command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-football-shadow-predictions.sql
 
       - name: Confirm shadow rows remain drafts
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: d1 execute neobet-intelligence-db --remote --command "SELECT model_version_id, model_name, model_version, status, decision, calibrated, COUNT(*) AS rows FROM predictions WHERE model_version_id IN ('football-poisson-dirichlet-shadow-0-1-0','football-poisson-dirichlet-shadow-en-2-0-1-0','football-poisson-dirichlet-shadow-pt-1-0-1-0','football-poisson-dirichlet-shadow-it-1-0-1-0','football-poisson-dirichlet-shadow-br-1-0-1-0') GROUP BY model_version_id, model_name, model_version, status, decision, calibrated;"
+        run: node scripts/verify-football-shadow-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95

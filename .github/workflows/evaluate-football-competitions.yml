@@ -2,9 +2,6 @@ name: Evaluate NeoBet football competitions
 
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Import NeoBet football history"]
-    types: [completed]
 
 permissions:
   contents: read
@@ -12,7 +9,7 @@ permissions:
 jobs:
   evaluate:
     name: Evaluate league-specific chronological holdouts
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
