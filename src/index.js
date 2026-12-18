@@ -326,8 +326,9 @@ async function api(request, env, url) {
     const now = Date.now();
     try {
       const profileResult = await env.DB.prepare(`
-        SELECT id, model_name, calibration_method FROM model_versions
+        SELECT id, model_name, calibration_method, created_at FROM model_versions
         WHERE sport = 'football' AND model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
+        ORDER BY created_at DESC
       `).all();
       const legacyCompetitionNames = {
         "football-poisson-dirichlet-shadow-0-1-0": "Premier League",
@@ -336,10 +337,14 @@ async function api(request, env, url) {
         "football-poisson-dirichlet-shadow-it-1-0-1-0": "Serie A",
         "football-poisson-dirichlet-shadow-br-1-0-1-0": "Campeonato Brasileiro Série A",
       };
-      const modelProfiles = (profileResult.results || []).map((profile) => ({
-        id: profile.id,
-        competition: String(profile.calibration_method || "").match(/competition=(.*)$/)?.[1] || legacyCompetitionNames[profile.id] || String(profile.calibration_method || "").split("; ").at(-1) || profile.model_name,
-      }));
+      const modelProfiles = [];
+      const seenCompetitions = new Set();
+      for (const profile of profileResult.results || []) {
+        const competition = String(profile.calibration_method || "").match(/competition=(.*)$/)?.[1] || legacyCompetitionNames[profile.id] || String(profile.calibration_method || "").split("; ").at(-1) || profile.model_name;
+        if (seenCompetitions.has(competition)) continue;
+        seenCompetitions.add(competition);
+        modelProfiles.push({ id: profile.id, competition });
+      }
       if (!modelProfiles.length) return json({ error: "No football shadow models are available" }, 503);
       const ids = modelProfiles.map((profile) => `'${profile.id}'`).join(",");
       const result = await env.DB.prepare(`
