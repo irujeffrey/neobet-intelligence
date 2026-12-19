@@ -32,6 +32,8 @@ The D1 schema is versioned in `migrations/`. The GitHub-hosted **Sync NeoBet spo
 
 The current football shadow model is version `0.2.0`: a 65% recency-weighted goal-rate Poisson model blended with a 35% time-ordered Elo signal, followed by regularized Dirichlet recalibration. It uses only completed scores available before each target match; lineups, injuries, odds, and post-kickoff information are deliberately excluded. The model remains draft-only, uncalibrated for publication, and NO BET.
 
+Every football competition now receives a shadow model profile. Competitions with insufficient history use a clearly labelled fallback league-prior model; they remain unverified and NO BET until their own history supports calibration.
+
 ## Project notes
 
 - `DEVELOPMENT_STATUS.md` — current implementation status and next stage.

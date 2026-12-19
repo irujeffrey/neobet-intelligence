@@ -296,7 +296,7 @@ function insertPrediction(row) {
 
 async function main() {
   const history = await queryD1(`
-    SELECT competition_code, season, match_date, home_team, away_team, home_goals, away_goals
+    SELECT competition_code, competition_name, season, match_date, home_team, away_team, home_goals, away_goals
     FROM historical_match_results
     WHERE provider_id = 'openfootball'
     ORDER BY competition_code, match_date ASC, season ASC
@@ -306,23 +306,28 @@ async function main() {
     typeof row.home_team === "string" && typeof row.away_team === "string" &&
     Number.isInteger(row.home_goals) && Number.isInteger(row.away_goals),
   );
-  const competitions = [...new Map(validHistory.map((row) => [row.competition_code, row.competition_name || row.competition_code])).entries()]
-    .map(([code, name]) => competitionProfile(code, name));
+  const catalog = await queryD1("SELECT name FROM competitions WHERE sport = 'football' AND name IS NOT NULL ORDER BY name");
+  const competitionNames = new Map(validHistory.map((row) => [row.competition_code, row.competition_name || row.competition_code]));
+  for (const row of catalog) {
+    const code = String(row.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (![...competitionNames.values()].includes(row.name)) competitionNames.set(code, row.name);
+  }
+  const competitions = [...competitionNames.entries()].map(([code, name]) => competitionProfile(code, name));
   const profiles = competitions.map((competition) => {
     const rows = validHistory.filter((row) => row.competition_code === competition.code);
     const seasons = completedSeasons(rows);
     const calibrationSeasons = seasons.slice(-3);
     const hasConsecutiveSeasons = calibrationSeasons.length === 3 && !calibrationSeasons.some((season, index) =>
       index > 0 && seasonStart(season) - seasonStart(calibrationSeasons[index - 1]) !== 1);
-    if (!hasConsecutiveSeasons) return { ...competition, rows, seasons: calibrationSeasons, available: false,
-      unavailable_reason: `Three consecutive complete seasons are unavailable; complete seasons found: ${seasons.join(", ") || "none"}.` };
+    const fallback = (reason) => ({ ...competition, rows, seasons: calibrationSeasons, available: true, fallback: true,
+      unavailable_reason: reason, dirichlet: { weights: [1, 0, 0, 0, 1, 0, 0, 0, 1], bias: [0, 0, 0] } });
+    if (!hasConsecutiveSeasons) return fallback(`Cold-start shadow model: three consecutive complete seasons are unavailable; complete seasons found: ${seasons.join(", ") || "none"}.`);
     const calibrationRows = rows.filter((row) => calibrationSeasons.includes(row.season));
     const calibrationPredictions = calibrationRows.map((match) => ({
       probabilities: rawProbabilities(match, weightedStats(rows, match.match_date)),
       actual: mainOutcome(match),
     }));
-    if (calibrationPredictions.length < 300) return { ...competition, rows, seasons: calibrationSeasons, available: false,
-      unavailable_reason: `Only ${calibrationPredictions.length} chronological calibration predictions are available; at least 300 are required.` };
+    if (calibrationPredictions.length < 300) return fallback(`Limited-history shadow model: only ${calibrationPredictions.length} chronological calibration predictions are available; at least 300 are required for calibration.`);
     return { ...competition, rows, seasons: calibrationSeasons, calibrationPredictions, available: true,
       trainingDataStart: calibrationRows.map((row) => row.match_date).sort()[0],
       trainingDataEnd: calibrationRows.map((row) => row.match_date).sort().at(-1),
@@ -352,7 +357,7 @@ async function main() {
       training_data_start, training_data_end
     ) VALUES (
       ${sql(profile.modelVersionId)}, 'football', ${sql(profile.modelName)}, ${sql(MODEL_VERSION)},
-      ${sql(`L2-regularized Dirichlet; shadow-only; competition=${profile.name}`)}, 'unverified',
+      ${sql(`${profile.fallback ? "Fallback league prior; uncalibrated shadow-only" : "L2-regularized Dirichlet"}; shadow-only; competition=${profile.name}`)}, 'unverified',
       ${sql(profile.trainingDataStart)}, ${sql(profile.trainingDataEnd)}
     );`);
   let preparedPredictions = 0;
@@ -367,7 +372,7 @@ async function main() {
       stats?.teams.has(canonicalTeam(fixture.away_team));
     const dataQuality = ["good", "fair", "poor", "unavailable"].includes(fixture.data_quality)
       ? fixture.data_quality : "unavailable";
-    const explanation = `Shadow-only 1X2 estimate. Rolling score data through ${targetDate}; ${bothTeamsKnown ? "team names matched historical records" : "one or both teams lack a historical-name match"}. Not calibrated/approved for public picks; odds and betting value are not assessed.`;
+    const explanation = `Shadow-only 1X2 estimate. ${profile.fallback ? `${profile.unavailable_reason} ` : ""}Rolling score data through ${targetDate}; ${bothTeamsKnown ? "team names matched historical records" : "one or both teams lack a historical-name match"}. Not calibrated/approved for public picks; odds and betting value are not assessed.`;
     for (let index = 0; index < OUTCOMES.length; index += 1) {
       sqlStatements.push(insertPrediction({
         fixture_id: fixture.fixture_id,
@@ -397,6 +402,7 @@ async function main() {
       calibration_seasons: profile.seasons,
       calibration_matches: profile.calibrationPredictions?.length || 0,
       model_available: profile.available,
+      model_mode: profile.fallback ? "fallback_shadow" : "calibrated_shadow_candidate",
       unavailable_reason: profile.unavailable_reason || null,
       upcoming_fixtures: fixtures.filter((fixture) => fixture.competition === profile.name).length,
     })),
