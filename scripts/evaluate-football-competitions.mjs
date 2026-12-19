@@ -305,18 +305,36 @@ async function main() {
   for (const [code, name] of loaded.competitions) {
     const rows = allRows.filter((row) => row.competition_code === code);
     const seasons = completedSeasons(rows);
-    if (seasons.length < 3) {
+    if (seasons.length < 2) {
       results.push({ code, competition: name, status: "SKIPPED_INSUFFICIENT_COMPLETE_SEASONS", complete_seasons: seasons });
       continue;
     }
-    const calibrationSeasons = seasons.slice(-3, -1);
     const testSeason = seasons.at(-1);
-    const selected = [...calibrationSeasons, testSeason];
-    if (selected.some((season, index) => index > 0 && seasonStart(season) - seasonStart(selected[index - 1]) !== 1)) {
+    const calibrationSeasons = [];
+    let calibrationMatches = 0;
+    let expectedSeasonStart = seasonStart(testSeason) - 1;
+    let calibrationGap = false;
+    for (let index = seasons.length - 2; index >= 0 && calibrationMatches < 300; index -= 1) {
+      const candidate = seasons[index];
+      if (seasonStart(candidate) !== expectedSeasonStart) {
+        calibrationGap = true;
+        break;
+      }
+      calibrationSeasons.unshift(candidate);
+      calibrationMatches += rows.filter((row) => row.season === candidate).length;
+      expectedSeasonStart = seasonStart(candidate) - 1;
+    }
+    if (calibrationMatches < 300) {
       results.push({
-        code, competition: name, status: "SKIPPED_GAPPED_COMPLETE_SEASONS",
+        code, competition: name,
+        status: calibrationGap ? "SKIPPED_GAPPED_CALIBRATION_HISTORY" : "SKIPPED_INSUFFICIENT_CALIBRATION_MATCHES",
         complete_seasons: seasons,
-        note: "The latest three complete seasons are not consecutive; refusing a stale-history holdout.",
+        calibration_seasons: calibrationSeasons,
+        calibration_matches_available: calibrationMatches,
+        required_calibration_matches: 300,
+        note: calibrationGap
+          ? "A gap in consecutive complete seasons was reached before the minimum calibration sample; refusing a stale-history holdout."
+          : "Not enough consecutive prior complete-season matches for the minimum calibration sample.",
       });
       continue;
     }
@@ -328,7 +346,7 @@ async function main() {
   const report = {
     generated_at: new Date().toISOString(),
     source_match_count: allRows.length,
-    method: "For each competition, use only prior completed scores; combine a 65% recency-weighted goal-rate Poisson model with a 35% time-ordered Elo signal, fit regularized Dirichlet calibration on the two latest complete seasons, and score the untouched latest complete season chronologically.",
+    method: "For each competition, use only prior completed scores; combine a 65% recency-weighted goal-rate Poisson model with a 35% time-ordered Elo signal, fit regularized Dirichlet calibration on the smallest contiguous set of prior complete seasons containing at least 300 matches, and score the untouched latest complete season chronologically.",
     publication_status: "evaluation_only_not_approved_for_publication",
     competitions: results,
   };
