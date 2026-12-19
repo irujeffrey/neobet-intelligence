@@ -416,7 +416,7 @@ async function main() {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       `# Football shadow forecast run\n\n` +
       `- Model: ${MODEL_NAME} v${MODEL_VERSION} (${summary.model_status})\n` +
-      profiles.map((profile) => `- ${profile.name}: ${profile.available ? `${profile.calibrationPredictions.length} calibration matches from ${profile.seasons.join(", ")}; ${fixtures.filter((fixture) => fixture.competition === profile.name).length} upcoming fixtures` : `NO BET — ${profile.unavailable_reason}`}`).join("\n") + "\n" +
+      profiles.map((profile) => `- ${profile.name}: ${profile.available ? `${(profile.calibrationPredictions?.length || 0)} calibration matches from ${profile.seasons.join(", ")}; ${fixtures.filter((fixture) => fixture.competition === profile.name).length} upcoming fixtures` : `NO BET — ${profile.unavailable_reason}`}`).join("\n") + "\n" +
       `- Draft NO BET outcome rows prepared: ${preparedPredictions}\n\n` +
       `These records remain unpublished; no probabilities are presented as production-calibrated.\n`,
     );
