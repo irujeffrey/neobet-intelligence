@@ -151,7 +151,17 @@ function rawProbabilities(match, stats) {
   const outcomeTotal = stats.outcomeWeights.reduce((sum, value) => sum + value, 0);
   const drawRate = outcomeTotal ? stats.outcomeWeights[1] / outcomeTotal : 1 / 3;
   const eloProbabilities = [(1 - drawRate) * expectedHome, drawRate, (1 - drawRate) * (1 - expectedHome)];
-  return poissonProbabilities.map((value, index) => (1 - ELO_BLEND) * value + ELO_BLEND * eloProbabilities[index]);
+  const blended = poissonProbabilities.map((value, index) => (1 - ELO_BLEND) * value + ELO_BLEND * eloProbabilities[index]);
+  return normalizeProbabilities(blended);
+}
+
+function normalizeProbabilities(values) {
+  if (!Array.isArray(values) || values.length !== 3 || values.some((value) => !Number.isFinite(value) || value < 0)) {
+    return [1 / 3, 1 / 3, 1 / 3];
+  }
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!Number.isFinite(total) || total <= 0) return [1 / 3, 1 / 3, 1 / 3];
+  return values.map((value) => value / total);
 }
 
 function baseline(stats) {
@@ -232,7 +242,13 @@ function fitDirichlet(predictions) {
 function calibration(predictions, outcome) {
   const bins = Array.from({ length: 10 }, () => ({ count: 0, predicted: 0, observed: 0 }));
   for (const item of predictions) {
-    const value = item.probabilities[outcome]; const bin = bins[Math.min(9, Math.floor(value * 10))];
+    const rawValue = item.probabilities?.[outcome];
+    if (!Number.isFinite(rawValue)) {
+      throw new Error(`Non-finite probability in calibration: outcome=${outcome}, actual=${item.actual}, probabilities=${JSON.stringify(item.probabilities)}`);
+    }
+    const value = Math.min(1, Math.max(0, rawValue));
+    const binIndex = Math.min(9, Math.max(0, Math.floor(value * 10)));
+    const bin = bins[binIndex];
     bin.count += 1; bin.predicted += value; bin.observed += item.actual === outcome ? 1 : 0;
   }
   const ece = bins.reduce((sum, bin) => sum + (bin.count / predictions.length) * (bin.count ? Math.abs(bin.predicted / bin.count - bin.observed / bin.count) : 0), 0);
