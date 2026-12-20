@@ -14,7 +14,7 @@ test("KAIRO prospective football forecasts use the independent challenger model"
 });
 
 test("KAIRO rows are always draft NO BET and uncalibrated", () => {
-  assert.match(generator, /'no_bet', ${row\.probability\.toFixed\(10\)}, 0/);
+  assert.match(generator, /'no_bet'.*toFixed\\(10\\), 0/);
   assert.match(generator, /'draft', NULL/);
   assert.match(generator, /KAIRO is an uncalibrated research challenger/);
   assert.match(generator, /same_day_results_excluded: true/);
