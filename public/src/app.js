@@ -93,7 +93,6 @@
     content.querySelectorAll(".page-legend").forEach(renderLegend);
     if (page === "football") loadSportFixtures(content, "football");
     if (page === "kairo") loadKairoBoard(content);
-    if (page === "kairo") loadKairoBoard(content);
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
     if (page === "performance") loadPerformance(content);
@@ -186,6 +185,7 @@
     content.innerHTML = page === "home" ? homeMarkup : (pageMarkup[page] || pageMarkup["match-analysis"]);
     content.querySelectorAll(".page-legend").forEach(renderLegend);
     if (page === "football") loadSportFixtures(content, "football");
+    if (page === "kairo") loadKairoBoard(content);
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
     if (page === "performance") loadPerformance(content);
