@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { predictBasketballMoneyline } from "./kairo-hybrid-models.mjs";
 
 const DATASET_SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"];
 const TRAIN_SEASONS = new Set(["2022-23", "2023-24"]);
@@ -302,7 +303,20 @@ async function main() {
   const temperature = fitTemperature(validation);
   const pretest = [...train, ...validation];
   const homeRate = pretest.filter((item) => item.actual === 1).length / pretest.length;
+  const kairoHistory = [...seasons.values()].flat().map((game) => ({
+    game_date: game.date, season: game.season, home_team: game.home_team, away_team: game.away_team,
+    home_score: game.home_score, away_score: game.away_score,
+  }));
+  const kairoTest = test.map((item) => {
+    const result = predictBasketballMoneyline(kairoHistory, {
+      scheduled_at: `${item.game.date}T23:59:00Z`,
+      home_team: item.game.home_team, away_team: item.game.away_team,
+    });
+    if (!Number.isFinite(result.probability)) throw new Error(`KAIRO returned no probability for ${item.game.id}.`);
+    return { ...item, probability: result.probability };
+  });
   const metricsByMethod = {
+    kairo_margin_elo_challenger: metrics(kairoTest),
     tuned_raw_elo: metrics(test),
     tuned_temperature_scaled_elo: metrics(test, (p) => sigmoid(logit(p) / temperature)),
     fixed_reference_raw_elo: metrics(fixed.get(TEST_SEASON)),
@@ -328,7 +342,7 @@ async function main() {
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const methods = [
-      ["Tuned raw Elo", metricsByMethod.tuned_raw_elo],
+      ["KAIRO margin-adjusted Elo challenger (uncalibrated)", metricsByMethod.kairo_margin_elo_challenger],\n      ["Tuned raw Elo", metricsByMethod.tuned_raw_elo],
       ["Tuned temperature-scaled Elo", metricsByMethod.tuned_temperature_scaled_elo],
       ["Fixed Elo reference", metricsByMethod.fixed_reference_raw_elo],
       ["Pre-test home-win-rate baseline", metricsByMethod.pretest_home_win_rate_baseline],
