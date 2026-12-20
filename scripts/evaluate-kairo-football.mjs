@@ -148,7 +148,7 @@ async function main() {
     generated_at: new Date().toISOString(),
     source: "OpenFootball historical results in remote D1",
     source_license: "CC0",
-    model: { id: "kairo-dixon-coles-elo-challenger-1-0-0", version: "1.0.1", calibration: "none", publication: "not approved" },
+    model: { id: "kairo-dixon-coles-elo-challenger-1-0-1", version: "1.0.1", calibration: "none", publication: "not approved" },
     method: "Per competition, the latest complete double round-robin season is held out. KAIRO predicts each date using only earlier results from that competition; no same-day or future results are included. The comparator is a rolling competition outcome-frequency baseline with a symmetric Dirichlet prior.",
     total_history_rows: rows.length,
     publication_status: "evaluation_only_not_approved_for_publication",
