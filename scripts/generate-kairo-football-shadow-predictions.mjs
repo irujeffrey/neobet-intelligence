@@ -126,7 +126,7 @@ async function main() {
       training_data_start, training_data_end
     ) VALUES (
       ${sql(modelVersionId)}, 'football', ${sql(competitionModelName)}, ${sql(KAIRO_MODEL_VERSION)},
-      'Dixon-Coles Poisson + chronological Elo blend; uncalibrated challenger; competition=${competition}; paired with ${primaryModelId}',
+      ${sql(`Dixon-Coles Poisson + chronological Elo blend; uncalibrated challenger; competition=${competition}; paired with ${primaryModelId}`)},
       'unverified', ${sql(dates[0] || null)}, ${sql(dates.at(-1) || null)}
     );`);
 
