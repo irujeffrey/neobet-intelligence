@@ -52,6 +52,25 @@ This is encouraging evidence for further testing, not proof of durable superiori
 
 KAIRO had the better Brier score in 8 of 13 competitions, better log loss in 9 of 13, better mean ECE in 7 of 13, and better accuracy in 6 of 13. The weighted aggregate differences are very small: this is evidence of broadly comparable raw performance, not proof that KAIRO is superior.
 
+
+### Competition-level football results
+
+| Competition | Held-out season | Matches | KAIRO Brier | NeoBet raw Brier | KAIRO log loss | NeoBet raw log loss |
+|---|---:|---:|---:|---:|---:|---:|
+| Austrian Bundesliga | 2023-24 | 132 | 0.5910 | 0.5934 | 0.9931 | 0.9978 |
+| Campeonato Brasileiro Série A | 2025 | 380 | 0.6092 | 0.6080 | 1.0157 | 1.0147 |
+| Bundesliga | 2025-26 | 306 | 0.5761 | 0.5772 | 0.9723 | 0.9745 |
+| Premier League | 2025-26 | 380 | 0.6173 | 0.6179 | 1.0278 | 1.0291 |
+| Championship | 2025-26 | 552 | 0.6461 | 0.6439 | 1.0689 | 1.0655 |
+| La Liga | 2025-26 | 380 | 0.5806 | 0.5818 | 0.9793 | 0.9814 |
+| Ligue 1 | 2024-25 | 306 | 0.5763 | 0.5784 | 0.9690 | 0.9726 |
+| Serie A | 2025-26 | 380 | 0.5996 | 0.5997 | 1.0032 | 1.0036 |
+| J1 League | 2020 | 306 | 0.6211 | 0.6204 | 1.0354 | 1.0339 |
+| Eredivisie | 2024-25 | 306 | 0.5678 | 0.5676 | 0.9555 | 0.9563 |
+| Primeira Liga | 2025-26 | 306 | 0.5534 | 0.5553 | 0.9344 | 0.9383 |
+| Russian Premier League | 2020-21 | 240 | 0.6006 | 0.5958 | 1.0062 | 0.9989 |
+| Süper Lig | 2020-21 | 420 | 0.6220 | 0.6229 | 1.0358 | 1.0373 |
+
 ### Historical coverage caveat
 
 The held-out season is not equally recent in every competition. Available complete test seasons ranged from 2020-21 for some leagues to 2025-26 for others. J1 League, Russian Premier League, and Süper Lig were evaluated on 2020/21; Austrian Bundesliga on 2023-24; Ligue 1 and Eredivisie on 2024-25; the remaining evaluated competitions mainly on 2025-26. Older holdouts must not be presented as current-season performance.
