@@ -27,6 +27,9 @@ test("KAIRO generates independently across imported competitions and is persiste
   const verify = workflow.lastIndexOf("node scripts/verify-football-shadow-predictions.mjs");
   assert.ok(primary >= 0 && kairo > primary && persist > kairo && verify > persist);
   assert.ok(generator.includes("const competitions = [...new Set(validHistory.map((row) => row.competition_name))].sort();"));
+  assert.ok(generator.includes('/^\\d{4}-\\d{2}-\\d{2}$/'));
+  assert.ok(generator.includes('competition.name IN (${competitions.map(sql).join(",")})'));
+  assert.ok(!generator.includes("[...competitions.keys()]"));
   assert.doesNotMatch(generator, /No eligible NeoBet football shadow profiles found/);
 });
 
