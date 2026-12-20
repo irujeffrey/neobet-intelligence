@@ -110,7 +110,7 @@ async function main() {
     LIMIT 500
   `);
 
-  const sqlStatements = [];
+  const sqlStatements = ["SELECT 1;"];
   const summaries = [];
   let preparedRows = 0;
   for (const [competition, primaryModelId] of competitions) {
