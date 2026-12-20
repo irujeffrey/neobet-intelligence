@@ -689,10 +689,12 @@
       if (!response.ok) throw new Error("Performance unavailable");
       const predictions = (await response.json()).predictions || [];
       const settled = predictions.filter((item) => ["win", "loss", "push", "void"].includes(item.settlement_result));
-      const wins = settled.filter((item) => item.settlement_result === "win").length;
-      const accuracy = settled.length ? `${((wins / settled.length) * 100).toFixed(1)}%` : "—";
+      const decided = settled.filter((item) => ["win", "loss"].includes(item.settlement_result));
+      const wins = decided.filter((item) => item.settlement_result === "win").length;
+      const pushesVoids = settled.length - decided.length;
+      const accuracy = decided.length ? `${((wins / decided.length) * 100).toFixed(1)}%` : "—";
       const stats = document.createElement("section"); stats.className = "stats-grid page-stats";
-      [["PUBLISHED PREDICTIONS", predictions.length, "Published records"], ["SETTLED PREDICTIONS", settled.length, "Verified outcomes"], ["ACCURACY", accuracy, "Wins / settled records"], ["STATUS", settled.length ? "TRACKING" : "WAITING", "No predictions are fabricated"]].forEach(([label, value, foot]) => {
+      [["PUBLISHED PREDICTIONS", predictions.length, "Published records"], ["SETTLED PREDICTIONS", settled.length, "Verified outcomes"], ["ACCURACY", accuracy, "Wins / (wins + losses); pushes and voids excluded"], ["PUSH / VOID", pushesVoids, "Excluded from accuracy"], ["STATUS", settled.length ? "TRACKING" : "WAITING", "No predictions are fabricated"]].forEach(([label, value, foot]) => {
         const card = document.createElement("article"); card.className = "stat-card";
         const name = document.createElement("div"); name.className = "stat-heading"; name.textContent = label;
         const number = document.createElement("div"); number.className = "stat-value"; number.textContent = String(value);
