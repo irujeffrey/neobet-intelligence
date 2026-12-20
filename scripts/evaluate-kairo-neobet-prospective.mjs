@@ -126,6 +126,10 @@ async function main() {
   const paired = [...byFixture.values()].filter((fixture) => fixture.KAIRO && fixture["NeoBet Model Labs"]);
   const competitions = [...new Set(paired.map((fixture) => fixture.competition))].sort();
   const report = {
+    operational_status: "OPERATIONAL_SHADOW_ONLY",
+    persisted_kairo_prediction_rows: kairoPredictionRows,
+    persisted_kairo_forecast_fixtures: kairoForecastFixtures,
+    persisted_kairo_model_versions: kairoModelVersions,
     generated_at: new Date().toISOString(),
     evaluation: "prospective paired holdout; forecasts must have been created before scheduled kickoff",
     selection_policy: "draft/no_bet/uncalibrated records only; no public-pick approval",
