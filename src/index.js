@@ -345,6 +345,78 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/kairo") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const now = new Date();
+    const from = now.toISOString();
+    const to = new Date(now.getTime() + 30 * 86400000).toISOString();
+    try {
+      const result = await env.DB.prepare(`
+        SELECT p.fixture_id, p.selection, p.probability, p.model_version,
+          p.model_name, p.created_at, p.data_quality,
+          f.scheduled_at, f.source_updated_at,
+          competition.name AS competition,
+          home.name AS home_team, away.name AS away_team
+        FROM predictions AS p
+        JOIN fixtures AS f ON f.id = p.fixture_id
+        LEFT JOIN competitions AS competition ON competition.id = f.competition_id
+        JOIN teams AS home ON home.id = f.home_team_id
+        JOIN teams AS away ON away.id = f.away_team_id
+        WHERE p.sport = 'football' AND p.market = '1X2'
+          AND p.model_name LIKE 'kairo-dixon-coles-elo-challenger-%'
+          AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
+          AND f.status = 'scheduled' AND f.scheduled_at >= ? AND f.scheduled_at < ?
+        ORDER BY f.scheduled_at ASC, competition.name ASC
+        LIMIT 1500
+      `).bind(from, to).all();
+      const grouped = new Map();
+      for (const row of result.results || []) {
+        if (!["home", "draw", "away"].includes(row.selection) ||
+          !Number.isFinite(row.probability) || row.probability < 0 || row.probability > 1 ||
+          !Number.isFinite(Date.parse(row.created_at)) || Date.parse(row.created_at) >= Date.parse(row.scheduled_at)) continue;
+        const key = `${row.fixture_id}|${row.model_name}|${row.model_version}`;
+        if (!grouped.has(key)) grouped.set(key, {
+          fixture_id: row.fixture_id, competition: row.competition, scheduled_at: row.scheduled_at,
+          home_team: row.home_team, away_team: row.away_team, data_quality: row.data_quality,
+          source_updated_at: row.source_updated_at, model_version: row.model_version,
+          created_at: row.created_at, probabilities: {},
+        });
+        grouped.get(key).probabilities[row.selection] = row.probability;
+      }
+      const forecasts = [];
+      for (const match of grouped.values()) {
+        const p = match.probabilities;
+        if (["home", "draw", "away"].some((key) => !Number.isFinite(p[key]))) continue;
+        const sum = p.home + p.draw + p.away;
+        if (Math.abs(sum - 1) > 0.002) continue;
+        const sourceUpdated = Date.parse(match.source_updated_at);
+        const sourceFresh = Number.isFinite(sourceUpdated) && sourceUpdated <= Date.now() && Date.now() - sourceUpdated <= 7 * 86400000;
+        const dataGood = match.data_quality === "good";
+        const eligible = dataGood && sourceFresh;
+        forecasts.push({
+          fixture_id: match.fixture_id, competition: match.competition,
+          scheduled_at: match.scheduled_at, home_team: match.home_team, away_team: match.away_team,
+          probabilities: eligible ? p : null, data_quality: match.data_quality,
+          source_updated_at: match.source_updated_at, model_version: match.model_version,
+          generated_at: match.created_at, decision: "NO BET",
+          reason: !dataGood ? "Fixture data quality is not rated good." :
+            !sourceFresh ? "Fixture source data is missing or older than seven days." :
+            "Public experimental KAIRO estimate; uncalibrated and not approved as a betting recommendation.",
+        });
+      }
+      return json({
+        generated_at: new Date().toISOString(),
+        publication_status: "public_experimental_forecasts",
+        model: { name: "KAIRO Hybrid Football", version: "3.1", calibrated: false },
+        safeguards: { all_forecasts_no_bet: true, calibrated: false, approved_for_betting: false,
+          requires_good_data_quality: true, max_source_age_days: 7 },
+        forecasts,
+      });
+    } catch {
+      return json({ error: "KAIRO forecasts are temporarily unavailable" }, 503);
+    }
+  }
+
   if (url.pathname === "/api/shadow-lab") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
     const suppliedFrom = url.searchParams.get("from");
