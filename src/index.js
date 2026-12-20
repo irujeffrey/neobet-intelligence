@@ -126,6 +126,17 @@ async function api(request, env, url) {
   }
 
   if (url.pathname === "/api/fixtures") {
+    const basketballPublicApproved = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
+    const requestedSport = url.searchParams.get("sport");
+    if (!basketballPublicApproved && requestedSport === "basketball") {
+      return json({
+        enabled: false,
+        fixtures: [],
+        publication_status: "Basketball fixtures are hidden pending confirmation of public-display rights.",
+        decision: "NO BET",
+        reason: "The current API Ninjas Free-plan terms restrict sharing API output with third parties.",
+      });
+    }
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
 
     const sport = url.searchParams.get("sport");
