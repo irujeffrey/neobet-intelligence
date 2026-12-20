@@ -25,7 +25,8 @@ test("KAIRO generates independently across imported competitions and is persiste
   const kairo = workflow.indexOf("node scripts/generate-kairo-football-shadow-predictions.mjs");
   const persist = workflow.indexOf("kairo-football-shadow-predictions.sql");
   const verify = workflow.lastIndexOf("node scripts/verify-football-shadow-predictions.mjs");
-  assert.ok(primary >= 0 && kairo > primary && persist > kairo && verify > persist);\n  assert.match(generator, /new Set\\(validHistory\\.map\\(\\(row\\) => row\\.competition_name\\)\\)/);\n  assert.doesNotMatch(generator, /No eligible NeoBet football shadow profiles found/);
+  assert.ok(primary >= 0 && kairo > primary && persist > kairo && verify > persist);
+  assert.match(generator, /new Set\\(validHistory\\.map\\(\\(row\\) => row\\.competition_name\\)\\)/);\n  assert.doesNotMatch(generator, /No eligible NeoBet football shadow profiles found/);
 });
 
 test("the combined verifier checks both model families and rejects unsafe rows", () => {
