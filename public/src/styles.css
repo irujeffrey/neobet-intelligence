@@ -24,3 +24,20 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* KAIRO Picks of the Day probability bands: colour describes model probability only. */
+.kairo-picks-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.kairo-pick-card{min-width:0;border:1px solid var(--line);border-left:4px solid #c69a42;border-radius:8px;background:#111d2a;padding:14px;display:flex;flex-direction:column;gap:9px}
+.kairo-pick-strong{border-left-color:#35b879;background:linear-gradient(110deg,rgba(35,153,96,.16),rgba(17,29,42,.96) 65%)}
+.kairo-pick-high{border-left-color:#4da8ed;background:linear-gradient(110deg,rgba(49,130,196,.17),rgba(17,29,42,.96) 65%)}
+.kairo-pick-qualified{border-left-color:#d6a441;background:linear-gradient(110deg,rgba(190,137,39,.16),rgba(17,29,42,.96) 65%)}
+.kairo-pick-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kairo-pick-band{font:700 8px "DM Mono",monospace;letter-spacing:.45px;color:#d5deea}
+.kairo-pick-strong .kairo-pick-band{color:#65d99d}
+.kairo-pick-high .kairo-pick-band{color:#70bdff}
+.kairo-pick-qualified .kairo-pick-band{color:#f0c568}
+.kairo-pick-teams{font:600 13px Manrope,sans-serif;line-height:1.45;color:var(--text)}
+.kairo-pick-selection{font:700 13px "DM Sans",sans-serif;margin:0;color:#f1f5f9}
+.kairo-pick-time{font:9px "DM Mono",monospace;color:#9aaaba}
+.kairo-picks-of-day>.panel-footnote{line-height:1.7}
