@@ -27,7 +27,8 @@ jobs:
           node --check public/src/app.js
           node --check src/index.js
           node --check scripts/security-headers-contract.test.mjs
-          node --check scripts/accessibility-contract.test.mjs
+          node --check scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs
+          node --check scripts/performance-metrics-contract.test.mjs
           node --check scripts/sync-sports-data.mjs
           node --check scripts/generate-football-shadow-predictions.mjs
           node --check scripts/evaluate-football-shadow-predictions.mjs
