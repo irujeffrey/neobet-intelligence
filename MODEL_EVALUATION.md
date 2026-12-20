@@ -90,3 +90,8 @@ KAIRO records use separate competition-specific model-version IDs. The generator
 After forecast generation, the workflow verifies both model families' draft/NO BET/uncalibrated invariants. It also runs `scripts/evaluate-kairo-neobet-prospective.mjs`, which evaluates only completed fixtures with forecasts created before scheduled kickoff, and compares the two engines on the same paired fixtures. It reports accuracy, multiclass Brier score, and log loss overall and by competition. The JSON report is retained as a 90-day GitHub Actions artifact.
 
 This is prospective research monitoring, not production approval. KAIRO remains uncalibrated and must not be exposed as a public pick or used to relax the NO BET gate. If no paired completed fixtures are available, the report explicitly says that no performance conclusion is available.
+
+
+### KAIRO operational status
+
+**Operational status: OPERATIONAL — shadow-only research challenger.** The 20 December 2026 production D1 run successfully generated and persisted 135 KAIRO football 1X2 probability rows across 45 upcoming fixtures in one eligible competition, and the combined verifier confirmed every NeoBet and KAIRO row remained `draft`, `no_bet`, and `calibrated=0`. The prospective comparison workflow also completed and uploaded its report. At that run, zero completed fixtures had valid paired pre-kickoff forecasts, so live prospective performance remains unmeasured. Operational status means the KAIRO research pipeline runs and stores protected shadow forecasts; it does **not** mean calibrated, production-approved, or eligible to publish picks.
