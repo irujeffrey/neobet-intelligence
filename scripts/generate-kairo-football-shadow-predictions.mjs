@@ -64,35 +64,8 @@ function insertPrediction(row) {
 }
 
 async function main() {
-  // Only competitions for which the primary daily shadow generator registered a profile
-  // are eligible here. This keeps KAIRO and NeoBet comparisons on the same fixture universe.
-  const primaryProfiles = await queryD1(`
-    SELECT id, calibration_method
-    FROM model_versions
-    WHERE sport = 'football'
-      AND model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
-    ORDER BY created_at DESC
-  `);
-  const competitions = new Map();
-  for (const profile of primaryProfiles) {
-    const match = String(profile.calibration_method || "").match(/competition=(.*)$/);
-    if (match?.[1]) competitions.set(match[1], profile.id);
-  }
-  if (!competitions.size) throw new Error("No eligible NeoBet football shadow profiles found; run the primary shadow generator first.");
-
-  const history = await queryD1(`
-    SELECT competition_name, match_date, home_team, away_team, home_goals, away_goals
-    FROM historical_match_results
-    WHERE provider_id = 'openfootball'
-    ORDER BY competition_name, match_date ASC
-  `);
-  const validHistory = history.filter((row) =>
-    typeof row.competition_name === "string" &&
-    typeof row.match_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.match_date) &&
-    typeof row.home_team === "string" && typeof row.away_team === "string" &&
-    Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
-    Number.isInteger(row.away_goals) && row.away_goals >= 0
-  );
+  // KAIRO is an independent challenger: cover every competition represented in
+  // imported historical results, not only competitions with a NeoBet model profile.
   const now = new Date();
   const start = now.toISOString();
   const end = new Date(now.getTime() + 30 * 86400000).toISOString();
@@ -113,7 +86,7 @@ async function main() {
   const sqlStatements = ["SELECT 1;"];
   const summaries = [];
   let preparedRows = 0;
-  for (const [competition, primaryModelId] of competitions) {
+  for (const competition of competitions) {
     const competitionHistory = validHistory.filter((row) => row.competition_name === competition);
     const competitionFixtures = fixtures.filter((row) => row.competition === competition);
     if (!competitionFixtures.length) continue;
@@ -126,7 +99,7 @@ async function main() {
       training_data_start, training_data_end
     ) VALUES (
       ${sql(modelVersionId)}, 'football', ${sql(competitionModelName)}, ${sql(KAIRO_MODEL_VERSION)},
-      ${sql(`Dixon-Coles Poisson + chronological Elo blend; uncalibrated challenger; competition=${competition}; paired with ${primaryModelId}`)},
+      ${sql(`Dixon-Coles Poisson + chronological Elo blend; uncalibrated independent challenger; competition=${competition}`)},
       'unverified', ${sql(dates[0] || null)}, ${sql(dates.at(-1) || null)}
     );`);
 
@@ -158,7 +131,7 @@ async function main() {
       fixtureCount += 1;
     }
     summaries.push({
-      competition, model_version_id: modelVersionId, paired_neobet_model_version_id: primaryModelId,
+      competition, model_version_id: modelVersionId,
       history_matches_available: competitionHistory.length, upcoming_fixtures: competitionFixtures.length,
       forecasted_fixtures: fixtureCount, insufficient_history_fixtures: insufficientHistory,
     });
@@ -170,16 +143,16 @@ async function main() {
   const summary = {
     model_name: MODEL_NAME, model_version: KAIRO_MODEL_VERSION,
     status: "unverified_shadow_only", decision: "NO_BET", calibrated: false, published: false,
-    same_day_results_excluded: true, comparison_scope: "same eligible competitions and upcoming fixtures as NeoBet Model Labs",
+    same_day_results_excluded: true, comparison_scope: "all imported OpenFootball competitions with historical results and upcoming fixtures; independent of NeoBet model-profile registration",
     draft_no_bet_prediction_rows_prepared: preparedRows, competitions: summaries,
-    note: "KAIRO rows are stored separately by model_version_id, remain draft/no_bet/calibrated=0, and are excluded from the public NeoBet Model Labs profile query.",
+    note: "KAIRO rows are stored separately by model_version_id, remain draft/no_bet/calibrated=0, and are generated independently for every imported competition with sufficient historical data and upcoming fixtures.",
   };
   fs.writeFileSync(path.join(outputDir, "kairo-football-shadow-summary.json"),
     `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
   console.log(JSON.stringify(summary, null, 2));
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      `# KAIRO prospective football shadow run\n\n- Model: ${MODEL_NAME} v${KAIRO_MODEL_VERSION}\n- Draft NO BET rows prepared: ${preparedRows}\n- Calibrated: no; published: no\n\n| Competition | Forecasts | Insufficient history | Paired NeoBet model |\n|---|---:|---:|---|\n${summaries.map((row) => `| ${row.competition} | ${row.forecasted_fixtures} | ${row.insufficient_history_fixtures} | ${row.paired_neobet_model_version_id} |`).join("\n")}\n`
+      `# KAIRO prospective football shadow run\n\n- Model: ${MODEL_NAME} v${KAIRO_MODEL_VERSION}\n- Draft NO BET rows prepared: ${preparedRows}\n- Calibrated: no; published: no\n\n| Competition | Forecasts | Insufficient history | Model version |\n|---|---:|---:|---|\n${summaries.map((row) => `| ${row.competition} | ${row.forecasted_fixtures} | ${row.insufficient_history_fixtures} | ${row.model_version_id} |`).join("\n")}\n`
     );
   }
 }
