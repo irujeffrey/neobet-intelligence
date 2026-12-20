@@ -224,6 +224,44 @@
         target.append(empty);
         return;
       }
+      // Highlight the strongest available KAIRO outcome across the upcoming board.
+      // This is a model-ranking aid only: KAIRO remains experimental and every item stays NO BET.
+      const rankedForecasts = matches
+        .filter((match) => match.probabilities &&
+          ["home", "draw", "away"].every((key) => Number.isFinite(match.probabilities[key]) &&
+            match.probabilities[key] >= 0 && match.probabilities[key] <= 1))
+        .map((match) => {
+          const outcome = ["home", "draw", "away"].reduce(
+            (best, key) => match.probabilities[key] > match.probabilities[best] ? key : best, "home");
+          return { match, outcome, probability: match.probabilities[outcome] };
+        })
+        .sort((a, b) => b.probability - a.probability ||
+          Date.parse(a.match.scheduled_at) - Date.parse(b.match.scheduled_at));
+      if (rankedForecasts.length) {
+        const leader = rankedForecasts[0];
+        const bestSection = document.createElement("section");
+        bestSection.className = "page-panel shadow-disclosure kairo-best-pick";
+        const bestHeading = document.createElement("div");
+        bestHeading.className = "shadow-league-heading";
+        const bestTitle = document.createElement("strong");
+        bestTitle.textContent = "KAIRO best pick";
+        const bestBadge = document.createElement("span");
+        bestBadge.className = "fixture-no-bet shadow-no-bet";
+        bestBadge.textContent = "TOP MODEL LEAN · NO BET";
+        bestHeading.append(bestTitle, bestBadge);
+        const bestTeams = document.createElement("h2");
+        bestTeams.textContent = `${leader.match.home_team} vs ${leader.match.away_team}`;
+        const outcomeLabel = leader.outcome === "home" ? leader.match.home_team :
+          leader.outcome === "away" ? leader.match.away_team : "Draw";
+        const bestOutcome = document.createElement("p");
+        bestOutcome.className = "shadow-model-pick";
+        bestOutcome.textContent = `${outcomeLabel} · ${(leader.probability * 100).toFixed(1)}% model probability`;
+        const bestNote = document.createElement("p");
+        bestNote.className = "panel-footnote";
+        bestNote.textContent = `Highest-probability outcome among ${rankedForecasts.length} eligible upcoming KAIRO forecasts. Experimental, uncalibrated, and not a betting recommendation.`;
+        bestSection.append(bestHeading, bestTeams, bestOutcome, bestNote);
+        target.append(bestSection);
+      }
       const groups = new Map();
       for (const match of matches) {
         const competition = match.competition || "Other competitions";
