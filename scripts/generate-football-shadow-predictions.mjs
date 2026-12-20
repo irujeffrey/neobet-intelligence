@@ -107,6 +107,13 @@ function canonicalTeam(name) {
   return aliases[normalized] || normalized;
 }
 
+function canonicalCompetition(name) {
+  return String(name || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
 function teamStats(name, teams) {
   const key = canonicalTeam(name);
   if (!teams.has(key)) teams.set(key, {
@@ -356,7 +363,7 @@ async function main() {
     JOIN teams AS away ON away.id = f.away_team_id
     LEFT JOIN competitions AS competition ON competition.id = f.competition_id
     WHERE f.sport = 'football' AND f.status = 'scheduled'
-      AND competition.name IN (${profiles.map(({ name }) => sql(name)).join(",") || "NULL"})
+      AND competition.name IS NOT NULL
       AND f.scheduled_at >= ${sql(start)} AND f.scheduled_at < ${sql(end)}
     ORDER BY f.scheduled_at ASC
     LIMIT 500
@@ -373,7 +380,7 @@ async function main() {
     );`);
   let preparedPredictions = 0;
   for (const fixture of fixtures) {
-    const profile = profiles.find((entry) => entry.name === fixture.competition);
+    const profile = profiles.find((entry) => canonicalCompetition(entry.name) === canonicalCompetition(fixture.competition));
     if (!profile?.available) continue;
     const targetDate = String(fixture.scheduled_at).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) continue;
@@ -415,7 +422,7 @@ async function main() {
       model_available: profile.available,
       model_mode: profile.fallback ? "fallback_shadow" : "calibrated_shadow_candidate",
       unavailable_reason: profile.unavailable_reason || null,
-      upcoming_fixtures: fixtures.filter((fixture) => fixture.competition === profile.name).length,
+      upcoming_fixtures: fixtures.filter((fixture) => canonicalCompetition(fixture.competition) === canonicalCompetition(profile.name)).length,
     })),
     draft_no_bet_prediction_rows_prepared: preparedPredictions,
     note: "Predictions are draft, decision=no_bet, calibrated=0, and are not returned by the public predictions API. The 0.2.0 ensemble uses only prior completed scores; no lineups, injuries, odds, or post-kickoff data are used.",
@@ -427,7 +434,7 @@ async function main() {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       `# Football shadow forecast run\n\n` +
       `- Model: ${MODEL_NAME} v${MODEL_VERSION} (${summary.model_status})\n` +
-      profiles.map((profile) => `- ${profile.name}: ${profile.available ? `${(profile.calibrationPredictions?.length || 0)} calibration matches from ${profile.seasons.join(", ")}; ${fixtures.filter((fixture) => fixture.competition === profile.name).length} upcoming fixtures` : `NO BET — ${profile.unavailable_reason}`}`).join("\n") + "\n" +
+      profiles.map((profile) => `- ${profile.name}: ${profile.available ? `${profile.calibrationPredictions?.length || 0} calibration matches from ${profile.seasons.join(", ")}; ${fixtures.filter((fixture) => canonicalCompetition(fixture.competition) === canonicalCompetition(profile.name)).length} upcoming fixtures` : `NO BET — ${profile.unavailable_reason}`}`).join("\n") + "\n" +
       `- Draft NO BET outcome rows prepared: ${preparedPredictions}\n\n` +
       `These records remain unpublished; no probabilities are presented as production-calibrated.\n`,
     );

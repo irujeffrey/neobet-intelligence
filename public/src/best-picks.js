@@ -6,7 +6,7 @@
   "use strict";
 
   const ROOT_ID = "neo-best-picks-root";
-  const TIME_ZONE = "America/New_York";
+  const TIME_ZONE = "Africa/Lagos";
   const FOOTBALL_MIN_PROBABILITY = 0.62;
   const FOOTBALL_MIN_MARGIN = 0.10;
   const BASKETBALL_MIN_PROBABILITY = 0.62;
@@ -110,7 +110,7 @@
     content.append(el("p", "panel-footnote",
       `Daily match window: ${new Intl.DateTimeFormat("en-US", {
         dateStyle: "medium", timeZone: TIME_ZONE
-      }).format(new Date(range.from))} · Eastern Time`));
+      }).format(new Date(range.from))} · Nigeria time`));
 
     const candidates = [];
     const availabilityNotes = [];

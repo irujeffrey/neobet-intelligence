@@ -10,4 +10,8 @@ test("every football competition receives a fallback shadow model", () => {
   assert.match(source, /available: true, fallback: true/);
   assert.match(source, /Fallback league prior; uncalibrated shadow-only/);
   assert.match(source, /model_mode: profile\.fallback \? "fallback_shadow"/);
+  assert.match(source, /function canonicalCompetition\(name\)/);
+  assert.doesNotMatch(source, /competition\.name IN \(\$\{profiles\.map/);
+  assert.match(source, /canonicalCompetition\(entry\.name\) === canonicalCompetition\(fixture\.competition\)/);
+  assert.match(source, /profile\.calibrationPredictions\?\.length \|\| 0/);
 });
