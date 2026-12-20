@@ -37,6 +37,10 @@ async function api(request, env, url) {
 
     const sport = url.searchParams.get("sport");
     const matchDate = url.searchParams.get("date");
+    const basketballPublicApproved = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
+    if (!basketballPublicApproved && sport === "basketball") {
+      return json({ predictions: [], enabled: false, publication_status: "Basketball data hidden pending provider public-display permission.", decision: "NO BET" });
+    }
     if (sport && sport !== "football" && sport !== "basketball") {
       return json({ error: "sport must be football or basketball" }, 400);
     }
@@ -45,6 +49,7 @@ async function api(request, env, url) {
     }
 
     const conditions = ["p.status = 'published'"];
+    if (!basketballPublicApproved) conditions.push("p.sport <> 'basketball'");
     const bindings = [];
     if (sport) {
       conditions.push("p.sport = ?");
@@ -97,6 +102,7 @@ async function api(request, env, url) {
         JOIN teams AS away ON away.id = f.away_team_id
         LEFT JOIN prediction_settlements AS s ON s.prediction_id = p.id
         WHERE p.status = 'published'
+          ${env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved" ? "" : "AND p.sport <> 'basketball'"}
         ORDER BY p.published_at DESC LIMIT 500
       `).all();
       return json({ predictions: result.results || [] });
@@ -117,6 +123,7 @@ async function api(request, env, url) {
         JOIN fixtures AS f ON f.id = p.fixture_id
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
+        WHERE ${env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved" ? "1 = 1" : "p.sport <> 'basketball'"}
         ORDER BY a.event_at DESC LIMIT 500
       `).all();
       return json({ events: result.results || [] });
@@ -156,6 +163,7 @@ async function api(request, env, url) {
       ? new Date(new Date(`${matchDate}T00:00:00.000Z`).getTime() + 86400000).toISOString()
       : new Date(now.getTime() + 30 * 86400000).toISOString();
     const conditions = ["f.scheduled_at >= ?", "f.scheduled_at < ?"];
+    if (!basketballPublicApproved) conditions.push("f.sport <> 'basketball'");
     const bindings = [from, to];
     if (sport) {
       conditions.push("f.sport = ?");
