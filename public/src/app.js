@@ -370,10 +370,11 @@
       note.textContent = "UNVERIFIED · NO BET";
       heading.append(title, note);
       target.append(heading);
+      bindOverviewTabs();
       if (!matches.length) {
         const empty = document.createElement("p");
         empty.className = "fixture-message";
-        empty.textContent = "No experimental football lineups are available for today.";
+        empty.textContent = "No eligible experimental football lineups are available for today. All selections remain NO BET.";
         target.append(empty);
         return;
       }
@@ -406,7 +407,6 @@
         list.append(card);
       }
       target.append(list);
-      bindOverviewTabs();
     } catch {
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";
@@ -424,9 +424,21 @@
           other.setAttribute("aria-selected", String(selected));
         });
         const filter = tab.dataset.sport;
-        document.querySelectorAll("#overview-lineup .shadow-forecast-card").forEach((card) => {
+        const target = document.getElementById("overview-lineup");
+        target.querySelectorAll(".shadow-forecast-card").forEach((card) => {
           card.hidden = filter !== "all" && card.dataset.sport !== filter;
         });
+        let notice = target.querySelector(".sport-filter-empty");
+        if (filter === "basketball") {
+          if (!notice) {
+            notice = document.createElement("p");
+            notice.className = "fixture-message sport-filter-empty";
+            target.append(notice);
+          }
+          notice.textContent = "Basketball fixture data is hidden pending provider public-display permission. No basketball selections are published. NO BET.";
+        } else if (notice) {
+          notice.remove();
+        }
       };
     });
   }
