@@ -86,3 +86,14 @@ test("KAIRO remains finite when historical scores are all zero", () => {
   assert.ok(Object.values(result.probabilities).every(Number.isFinite));
   assert.ok(Math.abs(Object.values(result.probabilities).reduce((a, b) => a + b, 0) - 1) < 1e-10);
 });
+
+test("KAIRO basketball accepts timestamped history but excludes target-day results", () => {
+  const history = basketballHistory.map((game) => ({
+    ...game, game_date: game.game_date + "T23:00:00.000Z",
+  }));
+  const target = { scheduled_at: "2026-01-06T00:30:00Z", home_team: "Alpha", away_team: "Beta" };
+  const timestamped = predictBasketballMoneyline(history, target);
+  const dateOnly = predictBasketballMoneyline(basketballHistory, target);
+  assert.equal(timestamped.probability, dateOnly.probability);
+  assert.equal(timestamped.history_games, dateOnly.history_games);
+});
