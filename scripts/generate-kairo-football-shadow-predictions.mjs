@@ -74,7 +74,7 @@ async function main() {
   `);
   const validHistory = history.filter((row) =>
     typeof row.competition_name === "string" &&
-    typeof row.match_date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.match_date) &&
+    typeof row.match_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.match_date) &&
     typeof row.home_team === "string" && typeof row.away_team === "string" &&
     Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
     Number.isInteger(row.away_goals) && row.away_goals >= 0
@@ -93,7 +93,7 @@ async function main() {
     JOIN competitions AS competition ON competition.id = f.competition_id
     WHERE f.sport = 'football' AND f.status = 'scheduled'
       AND f.scheduled_at >= ${sql(start)} AND f.scheduled_at < ${sql(end)}
-      AND competition.name IN (${[...competitions.keys()].map(sql).join(",")})
+      AND competition.name IN (${competitions.map(sql).join(",")})
     ORDER BY f.scheduled_at ASC
     LIMIT 500
   `);
