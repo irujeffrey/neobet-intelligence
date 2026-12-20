@@ -66,6 +66,21 @@ function scoreMetrics(fixtures, engine) {
 }
 
 async function main() {
+  const operationalRows = await queryD1(`
+    SELECT COUNT(*) AS prediction_rows, COUNT(DISTINCT fixture_id) AS forecast_fixtures,
+      COUNT(DISTINCT model_version_id) AS model_versions
+    FROM predictions
+    WHERE sport = 'football' AND market = '1X2'
+      AND model_name LIKE 'kairo-dixon-coles-elo-challenger-%'
+      AND status = 'draft' AND decision = 'no_bet' AND calibrated = 0
+  `);
+  const kairoOperational = operationalRows[0] || {};
+  const kairoPredictionRows = Number(kairoOperational.prediction_rows || 0);
+  const kairoForecastFixtures = Number(kairoOperational.forecast_fixtures || 0);
+  const kairoModelVersions = Number(kairoOperational.model_versions || 0);
+  if (kairoPredictionRows < 3 || kairoForecastFixtures < 1 || kairoModelVersions < 1) {
+    throw new Error("KAIRO operational check failed: no complete persisted draft/NO BET/uncalibrated football forecast set was found.");
+  }
   const rows = await queryD1(`
     SELECT p.fixture_id, p.model_name, p.model_version_id, p.selection, p.probability,
       p.created_at AS forecast_created_at, f.scheduled_at, f.home_score, f.away_score,
@@ -139,7 +154,7 @@ async function main() {
     : "Not available | — | — | 0";
   const markdown = [
     "# KAIRO vs NeoBet prospective football comparison", "",
-    `- Paired completed fixtures: **${paired.length}**`,
+    "- **KAIRO status: OPERATIONAL (shadow-only; not approved for public picks)**",\n    `- Persisted KAIRO forecast rows: **${kairoPredictionRows}** across **${kairoForecastFixtures}** fixtures and **${kairoModelVersions}** model versions`,\n    `- Paired completed fixtures: **${paired.length}**`,
     "- Only forecasts recorded before kickoff are eligible.",
     "- Both engines remain draft, NO BET, and uncalibrated; this report does not authorize publication.",
     "", "| Engine | Accuracy | Multiclass Brier (lower better) | Log loss (lower better) | Paired fixtures |",
