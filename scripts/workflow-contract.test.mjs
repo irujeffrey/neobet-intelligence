@@ -12,6 +12,7 @@ test("historical workflow runs at 05:00 Africa/Lagos and does not overlap", () =
   assert.match(workflow, /cron:\s*["']?0 4 \* \* \*["']?/);
   assert.match(workflow, /cancel-in-progress:\s*false/);
   assert.match(workflow, /group:\s*neobet-football-pipeline/);
+  assert.match(workflow, /scripts\/import-football-history\.mjs/);
 });
 
 test("historical workflow has the safe import-to-training order", () => {
