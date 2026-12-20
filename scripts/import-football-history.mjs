@@ -4,6 +4,10 @@ import path from "node:path";
 import { BASE_URL, PROVIDER_ID, discoverCompetitions, seasonKeys } from "./football-competitions.mjs";
 const FIRST_YEAR = 2010;
 const LAST_YEAR = 2026;
+const IMPORT_MODE = process.env.IMPORT_MODE === "full" ? "full" : "incremental";
+const currentYear = new Date().getUTCFullYear();
+const firstImportYear = IMPORT_MODE === "full" ? FIRST_YEAR : currentYear - 1;
+const lastImportYear = IMPORT_MODE === "full" ? LAST_YEAR : currentYear;
 
 function sql(value) {
   if (value === null || value === undefined) return "NULL";
@@ -51,7 +55,7 @@ async function main() {
   const skippedCompetitions = [];
   const todayUtc = new Date().toISOString().slice(0, 10);
   for (const competition of COMPETITIONS) {
-    for (const season of seasonKeys(competition, FIRST_YEAR, LAST_YEAR)) {
+    for (const season of seasonKeys(competition, firstImportYear, lastImportYear)) {
       const dataset = await fetchSeason(competition, season);
       let completed = 0;
       if (dataset) {
@@ -122,7 +126,7 @@ async function main() {
   const resultPath = path.join(runnerTemp, "neobet-football-history-result.json");
   fs.writeFileSync(sqlPath, `${statements.join("\n\n")}\n`, { encoding: "utf8", mode: 0o600 });
   fs.writeFileSync(resultPath, JSON.stringify({
-    provider: PROVIDER_ID, competitions: COMPETITIONS, imported_competitions: importedCompetitions,
+    provider: PROVIDER_ID, import_mode: IMPORT_MODE, competitions: COMPETITIONS, imported_competitions: importedCompetitions,
     skipped_competitions: skippedCompetitions, total_completed_matches: rows.length,
     excluded_non_regular_matches: excludedIds.size, seasons: seasonCounts,
   }), { encoding: "utf8", mode: 0o600 });

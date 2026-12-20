@@ -15,6 +15,12 @@ on:
       - "scripts/verify-football-history.mjs"
       - "scripts/evaluate-kairo-neobet-prospective.mjs"
   workflow_dispatch:
+    inputs:
+      full_history:
+        description: "Download all seasons (use after the daily quota resets)"
+        required: false
+        default: false
+        type: boolean
   schedule:
     # 05:00 Africa/Lagos (UTC+1).
     - cron: "0 4 * * *"
@@ -42,6 +48,8 @@ jobs:
 
       - name: Download and prepare CC0 match history
         run: node scripts/import-football-history.mjs
+        env:
+          IMPORT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.full_history == true && 'full' || 'incremental' }}
 
       - name: Import results into remote D1
         uses: cloudflare/wrangler-action@v4
@@ -141,4 +149,4 @@ jobs:
             echo "No history import summary was produced. Check the download step and workflow logs."
             exit 1
           fi
-          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8"));const title=`${r.total_completed_matches} completed results prepared across ${r.imported_competitions.length} eligible football competitions; ${r.excluded_non_regular_matches} playoff/non-regular rows excluded`;console.log(title);const skipped=r.skipped_competitions?.length?`\n\n**Skipped competitions**\n\n${r.skipped_competitions.map(s=>`- ${s.name} (${s.code}): ${s.reason}`).join("\n")}`:"";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,`- ${title}${skipped}\n\n| Competition | Code | Season/source | Completed matches | Source found |\n|---|---|---|---:|:---:|\n${r.seasons.map(s=>`| ${s.competition} | ${s.competition_code} | ${s.season} | ${s.completed_matches} | ${s.source_found?"yes":"no"} |`).join("\n")}\n`)'
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8"));const title=`${r.total_completed_matches} completed results prepared across ${r.imported_competitions.length} eligible football competitions; mode=${r.import_mode}; ${r.excluded_non_regular_matches} playoff/non-regular rows excluded`;console.log(title);const skipped=r.skipped_competitions?.length?`\n\n**Skipped competitions**\n\n${r.skipped_competitions.map(s=>`- ${s.name} (${s.code}): ${s.reason}`).join("\n")}`:"";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,`- ${title}${skipped}\n\n| Competition | Code | Season/source | Completed matches | Source found |\n|---|---|---|---:|:---:|\n${r.seasons.map(s=>`| ${s.competition} | ${s.competition_code} | ${s.season} | ${s.completed_matches} | ${s.source_found?"yes":"no"} |`).join("\n")}\n`)'

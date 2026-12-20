@@ -36,4 +36,8 @@ test("history verification retries transient remote D1 visibility failures", () 
 test("historical imports avoid the high-read upsert path", () => {
   assert.match(historyImporter, /INSERT OR IGNORE INTO historical_match_results/);
   assert.doesNotMatch(historyImporter, /ON CONFLICT\(id\) DO UPDATE/);
+  assert.match(historyImporter, /IMPORT_MODE = process\.env\.IMPORT_MODE === "full" \? "full" : "incremental"/);
+  assert.match(historyImporter, /currentYear - 1/);
+  assert.match(workflow, /full_history:/);
+  assert.match(workflow, /IMPORT_MODE:/);
 });
