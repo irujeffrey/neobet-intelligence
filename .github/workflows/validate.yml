@@ -38,7 +38,6 @@ jobs:
           node --check scripts/football-competitions.mjs
           node --check scripts/kairo-hybrid-models.mjs
           node --check scripts/evaluate-kairo-football.mjs
-          node --check scripts/evaluate-basketball-cross-season.mjs
           node --check scripts/verify-football-history.mjs
           node --check scripts/verify-football-shadow-predictions.mjs
 
