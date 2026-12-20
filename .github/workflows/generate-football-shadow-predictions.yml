@@ -2,6 +2,11 @@ name: Generate NeoBet football shadow predictions
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/generate-football-shadow-predictions.mjs"
+      - ".github/workflows/generate-football-shadow-predictions.yml"
   workflow_run:
     workflows: ["Sync NeoBet sports data"]
     types: [completed]
