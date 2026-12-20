@@ -125,7 +125,9 @@ function shrunkRate(team, weightKey, valueKey, prior) {
 
 export function predictFootball1X2(history, fixture) {
   const targetDate = String(fixture?.scheduled_at ?? fixture?.match_date ?? "").slice(0, 10);
-  if (!validDate(targetDate) || !fixture?.home_team || !fixture?.away_team ||\n      !teamKey(fixture.home_team) || !teamKey(fixture.away_team) ||\n      teamKey(fixture.home_team) === teamKey(fixture.away_team)) {
+  if (!validDate(targetDate) || !fixture?.home_team || !fixture?.away_team ||
+      !teamKey(fixture.home_team) || !teamKey(fixture.away_team) ||
+      teamKey(fixture.home_team) === teamKey(fixture.away_team)) {
     throw new Error("A valid target date and both team names are required.");
   }
   const stats = footballHistoryStats(Array.isArray(history) ? history : [], targetDate);
