@@ -21,7 +21,7 @@ test("prospective evaluation is wired into the daily workflow", () => {
   assert.match(workflow, /kairo-neobet-prospective-comparison\.json/);
 });
 
-\ntest("operational report requires persisted KAIRO shadow forecasts and labels the engine shadow-only", () => {
+test("operational report requires persisted KAIRO shadow forecasts and labels the engine shadow-only", () => {
   assert.match(evaluator, /KAIRO operational check failed/);
   assert.match(evaluator, /OPERATIONAL_SHADOW_ONLY/);
   assert.match(evaluator, /persisted_kairo_forecast_fixtures/);
