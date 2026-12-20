@@ -35,8 +35,28 @@ async function query(sql) {
   return payload.result?.[0]?.results || [];
 }
 
+async function queryWithRetry(sql) {
+  let lastError;
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      const rows = await query(sql);
+      if (rows.length) return rows;
+      lastError = new Error("Remote D1 returned no historical rows yet.");
+    } catch (error) {
+      lastError = error;
+      if (/HTTP 4(?:00|01|03|04)/.test(String(error))) throw error;
+    }
+    if (attempt < 5) {
+      const delayMs = attempt * 2000;
+      console.warn(`Remote D1 history verification attempt ${attempt} returned no usable rows; retrying in ${delayMs}ms.`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw lastError;
+}
+
 const expected = SUMMARY_PATH && JSON.parse(fs.readFileSync(SUMMARY_PATH, "utf8"));
-const rows = await query(`SELECT competition_code, competition_name, COUNT(*) AS completed_matches
+const rows = await queryWithRetry(`SELECT competition_code, competition_name, COUNT(*) AS completed_matches
   FROM historical_match_results WHERE provider_id = 'openfootball'
   GROUP BY competition_code, competition_name ORDER BY competition_name;`);
 const total = rows.reduce((sum, row) => sum + Number(row.completed_matches || 0), 0);

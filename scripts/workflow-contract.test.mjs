@@ -4,6 +4,7 @@ import test from "node:test";
 
 const workflow = fs.readFileSync(".github/workflows/import-football-history.yml", "utf8");
 const generatorWorkflow = fs.readFileSync(".github/workflows/generate-football-shadow-predictions.yml", "utf8");
+const historyVerifier = fs.readFileSync("scripts/verify-football-history.mjs", "utf8");
 const indexOf = (text) => workflow.indexOf(text);
 
 test("historical workflow runs at 05:00 Africa/Lagos and does not overlap", () => {
@@ -20,4 +21,12 @@ test("historical workflow has the safe import-to-training order", () => {
 test("daily football generation has one authoritative workflow path", () => {
   assert.doesNotMatch(generatorWorkflow, /workflow_run:/);
   assert.match(generatorWorkflow, /workflow_dispatch:/);
+});
+
+test("history verification retries transient remote D1 visibility failures", () => {
+  assert.match(historyVerifier, /async function queryWithRetry\(sql\)/);
+  assert.match(historyVerifier, /for \(let attempt = 1; attempt <= 5; attempt \+= 1\)/);
+  assert.match(historyVerifier, /Remote D1 history verification attempt/);
+  assert.match(historyVerifier, /if \(!rows\.length \|\| total === 0\)/);
+  assert.match(historyVerifier, /total < Number\(expected\.total_completed_matches \|\| 0\)/);
 });
