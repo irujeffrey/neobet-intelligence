@@ -36,7 +36,7 @@
 - Added a KAIRO NBA comparison to the existing BoxScore Lab CC BY 4.0 cross-season evaluator; KAIRO margin-adjusted Elo is scored on the untouched 2025-26 test season alongside NeoBet's tuned/fixed Elo and a home-rate baseline.
 - Added the manual **Evaluate NeoBet KAIRO challengers** workflow, which produces downloadable evaluation reports and never writes predictions to D1.
 - NBA cross-season evaluation completed successfully: 1,230 untouched 2025-26 games. KAIRO raw accuracy 68.46%; validation-season temperature-scaled KAIRO accuracy 68.46%, Brier 0.20564, log loss 0.59797, ECE 3.11%. The tuned temperature-scaled NeoBet Elo baseline scored 67.80% accuracy, Brier 0.21189, log loss 0.61296, ECE 3.32%. This is one past-season holdout, not forward proof.
-- Football evaluation completed successfully: 13 competitions and 4,394 held-out matches. Weighted KAIRO vs NeoBet raw results were close: accuracy 50.50% vs 50.36%; Brier 0.60091 vs 0.60087; log loss 1.00516 vs 1.00549; ECE 2.75% vs 2.82%. Test-season recency varies; three leagues use 2020/21.
+- Football evaluation completed successfully: 12 competitions and 4,262 held-out matches. Weighted KAIRO vs NeoBet raw results were close: accuracy 50.49% vs 50.35%; Brier 0.60121 vs 0.60111; log loss 1.00553 vs 1.00573; ECE 2.66% vs 2.74%. The incomplete Austrian Bundesliga split-season phase was explicitly excluded; test-season recency varies and three leagues use 2020/21.
 - Full methodology and limitations are recorded in `MODEL_EVALUATION.md`. KAIRO remains uncalibrated for football, experimental for basketball, and NO BET. No model is approved for public picks.
 
 ## Operational status and next steps
