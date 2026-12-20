@@ -7,7 +7,15 @@ const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
 const MIN_TEST_MATCHES = 100;
 const FORMAT_EXCLUSIONS = {
+  "ar.1": "Argentina league formats vary by season and include short tournaments; current imported coverage is not certified as a complete double round robin.",
   "at.1": "Austrian Bundesliga uses a post-regular-season split; the imported 22-match first phase is not a complete competition season.",
+  "au.1": "A-League coverage may omit the post-regular-season finals phase; current imported coverage is not certified as a complete competition season.",
+  "be.1": "Belgian First Division A has a post-regular-season playoff/split phase; current imported coverage is not certified as a complete competition season.",
+  "ch.1": "Swiss Super League uses a multi-round split format rather than a standard double round robin.",
+  "co.1": "Colombia Primera A uses Apertura/Clausura tournaments and playoffs, not one standard double round-robin season.",
+  "cz.1": "Czech First League has a post-regular-season split phase; current imported coverage is not certified as a complete competition season.",
+  "gr.1": "Greek Super League has post-regular-season playoffs; current imported coverage is not certified as a complete competition season.",
+  "hu.1": "Hungarian NB I uses a multi-round format; current imported coverage is not certified as a complete double round robin.",
 };
 
 function requireEnv(name) {
