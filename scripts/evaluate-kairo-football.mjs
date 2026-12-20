@@ -5,30 +5,27 @@ import { predictFootball1X2 } from "./kairo-hybrid-models.mjs";
 const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
-const OUTCOMES = ["home", "draw", "away"];
 const MIN_TEST_MATCHES = 100;
 
 function requireEnv(name) {
   const value = process.env[name];
-  if (!value) throw new Error(\`\${name} is missing from GitHub Actions secrets or environment.\`);
+  if (!value) throw new Error(name + " is missing from GitHub Actions secrets or environment.");
   return value;
 }
 
 async function loadRows() {
-  const endpoint = \`https://api.cloudflare.com/client/v4/accounts/\${encodeURIComponent(ACCOUNT_ID)}/d1/database/\${encodeURIComponent(DATABASE_ID)}/query\`;
+  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
+    encodeURIComponent(ACCOUNT_ID) + "/d1/database/" + encodeURIComponent(DATABASE_ID) + "/query";
   const response = await fetch(endpoint, {
     method: "POST",
-    headers: { authorization: \`Bearer \${API_TOKEN}\`, "content-type": "application/json" },
-    body: JSON.stringify({ sql: \`SELECT competition_code, competition_name, season, match_date,
-      home_team, away_team, home_goals, away_goals
-      FROM historical_match_results
-      WHERE provider_id = 'openfootball'
-      ORDER BY competition_code, match_date, season\` }),
+    headers: { authorization: "Bearer " + API_TOKEN, "content-type": "application/json" },
+    body: JSON.stringify({ sql: "SELECT competition_code, competition_name, season, match_date, home_team, away_team, home_goals, away_goals FROM historical_match_results WHERE provider_id = 'openfootball' ORDER BY competition_code, match_date, season" }),
     signal: AbortSignal.timeout(60000),
   });
-  if (!response.ok) throw new Error(\`Cloudflare D1 query returned HTTP \${response.status}.\`);
+  if (!response.ok) throw new Error("Cloudflare D1 query returned HTTP " + response.status + ".");
   const payload = await response.json();
-  if (!payload.success) throw new Error(\`Cloudflare D1 query failed: \${(payload.errors || []).map((item) => item.message).join("; ")}\`);
+  if (!payload.success) throw new Error("Cloudflare D1 query failed: " +
+    (payload.errors || []).map((item) => item.message).join("; "));
   const rows = payload.result?.[0]?.results;
   if (!Array.isArray(rows)) throw new Error("D1 returned no football history rows.");
   return rows.filter((row) => typeof row.competition_code === "string" &&
@@ -84,7 +81,9 @@ function summarize(items) {
       brier += (p[outcome] - target) ** 2;
       if (target) logLoss -= Math.log(Math.max(1e-12, p[outcome]));
       const bin = bins[Math.min(9, Math.floor(p[outcome] * 10))];
-      bin.count += 1; bin.predicted += p[outcome]; bin.observed += target;
+      bin.count += 1;
+      bin.predicted += p[outcome];
+      bin.observed += target;
     }
   }
   const ece = bins.reduce((sum, bin) => sum + (bin.count / (items.length * 3)) *
@@ -103,12 +102,11 @@ function evaluateCompetition(rows, testSeason) {
     const baseline = normalize(priorOutcomes);
     for (const match of dateRows) {
       const result = predictFootball1X2(rows, {
-        scheduled_at: \`\${date}T23:59:00Z\`,
+        scheduled_at: date + "T23:59:00Z",
         home_team: match.home_team, away_team: match.away_team,
       });
       if (!result.probabilities || !Object.values(result.probabilities).every(Number.isFinite)) continue;
       predictions.push({
-        match_date: date,
         actual: actual(match),
         probabilities: [result.probabilities.home, result.probabilities.draw, result.probabilities.away],
         baseline,
@@ -122,7 +120,9 @@ function evaluateCompetition(rows, testSeason) {
     test_matches_available: testRows.length,
     scored_matches: predictions.length,
     kairo: summarize(predictions),
-    rolling_competition_outcome_baseline: summarize(predictions.map((item) => ({ ...item, probabilities: item.baseline }))),
+    rolling_competition_outcome_baseline: summarize(predictions.map((item) => ({
+      actual: item.actual, probabilities: item.baseline,
+    }))),
     calibration_status: "uncalibrated",
     publication_status: "evaluation_only_NO_BET",
     data_cutoff_rule: "For each fixture date, KAIRO receives only completed results dated strictly before that date; all same-day games are excluded.",
@@ -141,7 +141,8 @@ async function main() {
       continue;
     }
     const testSeason = seasons.at(-1);
-    evaluations.push({ code, competition: name, complete_seasons: seasons, ...evaluateCompetition(competitionRows, testSeason) });
+    evaluations.push({ code, competition: name, complete_seasons: seasons,
+      ...evaluateCompetition(competitionRows, testSeason) });
   }
   const report = {
     generated_at: new Date().toISOString(),
@@ -155,19 +156,25 @@ async function main() {
   };
   const outputDir = process.env.RUNNER_TEMP || process.cwd();
   const reportPath = path.join(outputDir, "neobet-kairo-football-evaluation.json");
-  fs.writeFileSync(reportPath, \`\${JSON.stringify(report, null, 2)}\n\`, { encoding: "utf8", mode: 0o600 });
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   console.log(JSON.stringify(report, null, 2));
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const lines = ["# KAIRO football challenger evaluation", "",
+    const lines = [
+      "# KAIRO football challenger evaluation", "",
       "- Source: OpenFootball historical results (CC0), already stored in remote D1.",
       "- Latest complete double round-robin season per competition is held out; same-day scores are never used.",
       "- KAIRO is uncalibrated and evaluation-only. No picks are approved.", "",
       "| Competition | Held-out season | Matches | KAIRO Brier | Baseline Brier | KAIRO log loss | Baseline log loss | Status |",
-      "|---|---|---:|---:|---:|---:|---:|---|"];
+      "|---|---|---:|---:|---:|---:|---:|---|",
+    ];
     for (const item of evaluations) {
       const k = item.kairo;
       const b = item.rolling_competition_outcome_baseline;
-      lines.push(\`| \${item.competition} | \${item.test_season || "—"} | \${k?.matches ?? 0} | \${k?.multiclass_brier_score?.toFixed(4) ?? "—"} | \${b?.multiclass_brier_score?.toFixed(4) ?? "—"} | \${k?.log_loss?.toFixed(4) ?? "—"} | \${b?.log_loss?.toFixed(4) ?? "—"} | \${item.status} |\`);
+      lines.push("| " + item.competition + " | " + (item.test_season || "—") + " | " +
+        (k?.matches ?? 0) + " | " + (k?.multiclass_brier_score?.toFixed(4) ?? "—") + " | " +
+        (b?.multiclass_brier_score?.toFixed(4) ?? "—") + " | " +
+        (k?.log_loss?.toFixed(4) ?? "—") + " | " + (b?.log_loss?.toFixed(4) ?? "—") +
+        " | " + item.status + " |");
     }
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
   }
