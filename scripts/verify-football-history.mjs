@@ -18,7 +18,18 @@ async function query(sql) {
     headers: { authorization: `Bearer ${API_TOKEN}`, "content-type": "application/json" },
     body: JSON.stringify({ sql }), signal: AbortSignal.timeout(60000),
   });
-  if (!response.ok) throw new Error(`Cloudflare D1 query returned HTTP ${response.status}.`);
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body = await response.json();
+      detail = (body.errors || []).map((item) => item.message).filter(Boolean).join("; ") ||
+        (body.messages || []).join("; ") || body.error || "";
+    } catch {
+      try { detail = (await response.text()).slice(0, 500); } catch {}
+    }
+    detail = String(detail).replace(/[\\r\\n\\t]+/g, " ").slice(0, 500);
+    throw new Error("Cloudflare D1 query returned HTTP " + response.status + (detail ? ": " + detail : "."));
+  }
   const payload = await response.json();
   if (!payload.success) throw new Error(`Cloudflare D1 query failed: ${(payload.errors || []).map((entry) => entry.message).join("; ")}`);
   return payload.result?.[0]?.results || [];
