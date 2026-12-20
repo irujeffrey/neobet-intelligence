@@ -66,6 +66,21 @@ function insertPrediction(row) {
 async function main() {
   // KAIRO is an independent challenger: cover every competition represented in
   // imported historical results, not only competitions with a NeoBet model profile.
+  const history = await queryD1(`
+    SELECT competition_name, match_date, home_team, away_team, home_goals, away_goals
+    FROM historical_match_results
+    WHERE provider_id = 'openfootball'
+    ORDER BY competition_name, match_date ASC
+  `);
+  const validHistory = history.filter((row) =>
+    typeof row.competition_name === "string" &&
+    typeof row.match_date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.match_date) &&
+    typeof row.home_team === "string" && typeof row.away_team === "string" &&
+    Number.isInteger(row.home_goals) && row.home_goals >= 0 &&
+    Number.isInteger(row.away_goals) && row.away_goals >= 0
+  );
+  const competitions = [...new Set(validHistory.map((row) => row.competition_name))].sort();
+  if (!competitions.length) throw new Error("No imported competition history is available for KAIRO.");
   const now = new Date();
   const start = now.toISOString();
   const end = new Date(now.getTime() + 30 * 86400000).toISOString();
