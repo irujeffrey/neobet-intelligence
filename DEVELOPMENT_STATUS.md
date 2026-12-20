@@ -6,6 +6,7 @@
 - Cloudflare Worker and static asset deployment through GitHub Actions.
 - D1 database and initial schema. The user confirmed `/api/health` reports `database: connected` and `schema: ready`.
 - Read-only Worker APIs for health, fixtures, sync status, and published predictions.
+- Baseline browser security headers are applied to API and static asset responses; public provider status exposes only operational fields, not request quotas or raw provider error codes.
 - Football fixture cards open a match-analysis view and show grey NO BET while no calibrated public prediction exists.
 - Basketball fixture records continue to sync privately for model evaluation. Public NBA/WNBA fixture listings, published prediction records, audit records, and experimental estimates remain hidden unless the active provider plan or written permission explicitly allows third-party display.
 - A private GitHub evaluation workflow scores an Elo basketball baseline chronologically from completed NBA/WNBA results already stored in D1. It uses 60% initial dates, 20% validation for temperature calibration, and the final 20% as a prequential holdout; games on the same Eastern Time date do not update ratings until the next date. It reports insufficient history instead of pretending to evaluate a tiny sample, and never publishes picks.
