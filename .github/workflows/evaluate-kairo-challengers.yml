@@ -1,6 +1,14 @@
 name: Evaluate NeoBet KAIRO challengers
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/evaluate-kairo-challengers.yml"
+      - "scripts/kairo-hybrid-models.mjs"
+      - "scripts/evaluate-kairo-football.mjs"
+      - "scripts/evaluate-basketball-cross-season.mjs"
   workflow_dispatch:
 
 permissions:
