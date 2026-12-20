@@ -11,6 +11,7 @@ on:
       - "scripts/generate-kairo-football-shadow-predictions.mjs"
       - "scripts/kairo-hybrid-models.mjs"
       - "scripts/verify-football-shadow-predictions.mjs"
+      - "scripts/evaluate-kairo-neobet-prospective.mjs"
   workflow_dispatch:
   schedule:
     # 05:00 Africa/Lagos (UTC+1).
@@ -111,6 +112,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+
+      - name: Evaluate paired prospective KAIRO and NeoBet forecasts
+        run: node scripts/evaluate-kairo-neobet-prospective.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+
+      - name: Upload prospective model comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairo-neobet-prospective-comparison-${{ github.run_id }}
+          path: ${{ runner.temp }}/kairo-neobet-prospective-comparison.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Summarize history import
         if: always()
