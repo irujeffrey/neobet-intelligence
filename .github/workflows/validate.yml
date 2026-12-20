@@ -27,7 +27,7 @@ jobs:
           node --check public/src/app.js
           node --check src/index.js
           node --check scripts/security-headers-contract.test.mjs
-          node --check scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs
+          node --check scripts/accessibility-contract.test.mjs
           node --check scripts/performance-metrics-contract.test.mjs
           node --check scripts/sync-sports-data.mjs
           node --check scripts/generate-football-shadow-predictions.mjs
@@ -45,7 +45,7 @@ jobs:
           node --check scripts/verify-football-shadow-predictions.mjs
 
       - name: Test workflow contract and dynamic competition discovery
-        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs
+        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs
 
       - name: Check the website responds
         shell: bash
