@@ -6,6 +6,9 @@ const ACCOUNT_ID = requireEnv("CLOUDFLARE_ACCOUNT_ID");
 const DATABASE_ID = requireEnv("CLOUDFLARE_D1_DATABASE_ID");
 const API_TOKEN = requireEnv("CLOUDFLARE_API_TOKEN");
 const MIN_TEST_MATCHES = 100;
+const FORMAT_EXCLUSIONS = {
+  "at.1": "Austrian Bundesliga uses a post-regular-season split; the imported 22-match first phase is not a complete competition season.",
+};
 
 function requireEnv(name) {
   const value = process.env[name];
@@ -235,6 +238,11 @@ async function main() {
   const evaluations = [];
   for (const [code, name] of competitions) {
     const competitionRows = rows.filter((row) => row.competition_code === code);
+    if (FORMAT_EXCLUSIONS[code]) {
+      evaluations.push({ code, competition: name, status: "EXCLUDED_MULTI_STAGE_OR_PARTIAL_COVERAGE",
+        reason: FORMAT_EXCLUSIONS[code] });
+      continue;
+    }
     const seasons = completedSeasons(competitionRows);
     if (seasons.length < 2) {
       evaluations.push({ code, competition: name, status: "INSUFFICIENT_COMPLETE_SEASONS", complete_seasons: seasons });
@@ -249,7 +257,8 @@ async function main() {
     source: "OpenFootball historical results in remote D1",
     source_license: "CC0",
     model: { id: "kairo-dixon-coles-elo-challenger-1-0-1", version: "1.0.1", calibration: "none", publication: "not approved" },
-    method: "Per competition, the latest complete double round-robin season is held out. KAIRO predicts each date using only earlier results from that competition; no same-day or future results are included. The comparison includes NeoBet Model Labs v0.2.0 raw Poisson/Elo output (before its separate calibration stage) and a rolling competition outcome-frequency baseline with a symmetric Dirichlet prior.",
+    known_format_exclusions: FORMAT_EXCLUSIONS,
+    method: "Per competition, the latest complete double round-robin season is held out; known multi-stage formats with incomplete imported phases are explicitly excluded.  KAIRO predicts each date using only earlier results from that competition; no same-day or future results are included. The comparison includes NeoBet Model Labs v0.2.0 raw Poisson/Elo output (before its separate calibration stage) and a rolling competition outcome-frequency baseline with a symmetric Dirichlet prior.",
     total_history_rows: rows.length,
     publication_status: "evaluation_only_not_approved_for_publication",
     competitions: evaluations,
