@@ -343,7 +343,8 @@ async function main() {
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const methods = [
-      ["KAIRO margin-adjusted Elo challenger (uncalibrated)", metricsByMethod.kairo_margin_elo_challenger],\n      ["Tuned raw Elo", metricsByMethod.tuned_raw_elo],
+      ["KAIRO margin-adjusted Elo challenger (uncalibrated)", metricsByMethod.kairo_margin_elo_challenger],
+      ["Tuned raw Elo", metricsByMethod.tuned_raw_elo],
       ["Tuned temperature-scaled Elo", metricsByMethod.tuned_temperature_scaled_elo],
       ["Fixed Elo reference", metricsByMethod.fixed_reference_raw_elo],
       ["Pre-test home-win-rate baseline", metricsByMethod.pretest_home_win_rate_baseline],
