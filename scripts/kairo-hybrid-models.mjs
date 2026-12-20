@@ -68,6 +68,7 @@ function footballHistoryStats(history, targetDate) {
   const rows = history.filter((match) =>
     validDate(match.match_date) && match.match_date.slice(0, 10) < targetDate &&
     typeof match.home_team === "string" && typeof match.away_team === "string" &&
+    teamKey(match.home_team) && teamKey(match.away_team) && teamKey(match.home_team) !== teamKey(match.away_team) &&
     Number.isInteger(match.home_goals) && match.home_goals >= 0 &&
     Number.isInteger(match.away_goals) && match.away_goals >= 0
   ).sort((a, b) => a.match_date.localeCompare(b.match_date));
