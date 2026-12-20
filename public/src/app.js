@@ -764,7 +764,9 @@
     list.append(loading);
 
     try {
-      const response = await fetch(`/api/fixtures?sport=${sport}`, { cache: "no-store" });
+      const apiUrl = new URL("/api/fixtures", window.location.origin);
+      apiUrl.searchParams.set("sport", sport);
+      const response = await fetch(apiUrl.toString(), { cache: "no-store", headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("Fixture service unavailable");
       const result = await response.json();
       if (sport === "basketball" && result.enabled === false) {
@@ -776,7 +778,7 @@
         return;
       }
       const fixtures = (Array.isArray(result.fixtures) ? result.fixtures : [])
-        .filter((fixture) => fixture.sport === sport && fixture.status === "scheduled" && Number.isFinite(Date.parse(fixture.scheduled_at)) && Date.parse(fixture.scheduled_at) > Date.now())
+        .filter((fixture) => fixture && typeof fixture === "object" && fixture.sport === sport && fixture.status === "scheduled" && typeof fixture.scheduled_at === "string" && Number.isFinite(Date.parse(fixture.scheduled_at)) && Date.parse(fixture.scheduled_at) > Date.now())
         .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
 
       if (!fixtures.length) {
