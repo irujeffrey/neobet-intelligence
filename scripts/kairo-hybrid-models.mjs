@@ -143,7 +143,8 @@ export function predictFootball1X2(history, fixture) {
       teamKey(fixture.home_team) === teamKey(fixture.away_team)) {
     throw new Error("A valid target date and both team names are required.");
   }
-  const sourceHistory = Array.isArray(history) ? history : [];\n  const stats = cachedFootballHistoryStats(sourceHistory, targetDate);
+  const sourceHistory = Array.isArray(history) ? history : [];
+  const stats = cachedFootballHistoryStats(sourceHistory, targetDate);
   if (!stats) return {
     model_id: KAIRO_FOOTBALL_MODEL_ID, model_version: KAIRO_MODEL_VERSION,
     status: "INSUFFICIENT_HISTORY", calibrated: false, probabilities: null, history_matches: 0,
