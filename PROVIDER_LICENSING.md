@@ -1,6 +1,6 @@
 # Provider licensing register
 
-The user confirmed that the selected provider accounts allow public display, storage, and derived prediction use for NeoBet without advertisements. Advertising use is disabled. Keep each provider's active account tier and quota in force.
+Public-use permissions are provider-specific. Football-Data.org public display is user-confirmed for this no-ad application. API Ninjas Free-plan output remains private because its current terms restrict sharing with third parties. Keep provider credentials server-side and recheck each active plan's terms before changing publication or advertising.
 
 | Provider | Documentation / terms | Free quota and coverage | Public display | Advertising use | Attribution / restrictions | Status |
 |---|---|---|---|---|---|---|
