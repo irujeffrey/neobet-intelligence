@@ -29,6 +29,11 @@ function validDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function dateOnly(value) {
+  const date = String(value ?? "").slice(0, 10);
+  return validDate(date) ? date : null;
+}
+
 function sigmoid(value) {
   if (value >= 0) return 1 / (1 + Math.exp(-value));
   const exp = Math.exp(value);
@@ -167,13 +172,14 @@ export function predictFootball1X2(history, fixture) {
 }
 
 function basketballRatings(history, targetDate) {
-  const rows = history.filter((game) =>
-    validDate(game.game_date ?? game.match_date ?? game.scheduled_at) &&
-    String(game.game_date ?? game.match_date ?? game.scheduled_at).slice(0, 10) < targetDate &&
-    game.home_team && game.away_team &&
-    Number.isFinite(Number(game.home_score)) && Number.isFinite(Number(game.away_score)) &&
-    Number(game.home_score) !== Number(game.away_score)
-  ).sort((a, b) => String(a.game_date ?? a.match_date ?? a.scheduled_at).localeCompare(String(b.game_date ?? b.match_date ?? b.scheduled_at)));
+  const rows = history.filter((game) => {
+    const date = dateOnly(game.game_date ?? game.match_date ?? game.scheduled_at);
+    return date && date < targetDate && game.home_team && game.away_team &&
+      teamKey(game.home_team) && teamKey(game.away_team) &&
+      Number.isFinite(Number(game.home_score)) && Number.isFinite(Number(game.away_score)) &&
+      Number(game.home_score) !== Number(game.away_score);
+  }).sort((a, b) => dateOnly(a.game_date ?? a.match_date ?? a.scheduled_at)
+    .localeCompare(dateOnly(b.game_date ?? b.match_date ?? b.scheduled_at)));
 
   const ratings = new Map();
   let previousSeason = null;
