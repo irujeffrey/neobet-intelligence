@@ -30,7 +30,11 @@
 ## Independent KAIRO challenger engine
 
 - KAIRO football 1X2 and basketball moneyline challenger models are now included in the main branch with deterministic tests for probability bounds and same-day/future-data leakage.
-- KAIRO remains an independent, uncalibrated offline challenger. It does not publish predictions or alter NeoBet Model Labs outputs. Chronological evaluation, calibration, and a separate performance comparison are still required before any public integration.
+- KAIRO remains an independent, uncalibrated challenger. Version 1.0.1 now validates calendar dates, rejects identical/invalid team identities, and handles sparse-goal histories without non-finite probabilities.
+- Added `scripts/evaluate-kairo-football.mjs`: per-competition latest-complete-season holdouts using OpenFootball CC0 history, with same-day exclusion and a rolling outcome-frequency baseline.
+- Added a KAIRO NBA comparison to the existing BoxScore Lab CC BY 4.0 cross-season evaluator; KAIRO margin-adjusted Elo is scored on the untouched 2025-26 test season alongside NeoBet's tuned/fixed Elo and a home-rate baseline.
+- Added the manual **Evaluate NeoBet KAIRO challengers** workflow, which stores private evaluation artifacts and never writes predictions to D1.
+- These reports are not yet run. KAIRO remains uncalibrated and evaluation-only; no model is approved for public picks.
 
 ## Needs to be uploaded and run through GitHub
 
