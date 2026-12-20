@@ -36,11 +36,12 @@ jobs:
           node --check scripts/evaluate-football-competitions.mjs
           node --check scripts/import-football-history.mjs
           node --check scripts/football-competitions.mjs
+          node --check scripts/kairo-hybrid-models.mjs
           node --check scripts/verify-football-history.mjs
           node --check scripts/verify-football-shadow-predictions.mjs
 
       - name: Test workflow contract and dynamic competition discovery
-        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs
+        run: node --test scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs
 
       - name: Check the website responds
         shell: bash
