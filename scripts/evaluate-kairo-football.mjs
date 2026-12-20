@@ -66,6 +66,101 @@ function normalize(values) {
   return values.map((value) => value / total);
 }
 
+const MODEL_HALF_LIFE_DAYS = 730;
+const MODEL_SHRINKAGE_MATCHES = 8;
+const MODEL_MAX_GOALS = 15;
+
+function neobetWeightedStats(rows, targetDate) {
+  const targetMs = Date.parse(targetDate + "T00:00:00.000Z");
+  const teams = new Map();
+  const ratings = new Map();
+  const outcomeWeights = [0, 0, 0];
+  let homeGoals = 0;
+  let awayGoals = 0;
+  let weightTotal = 0;
+  const team = (name) => {
+    if (!teams.has(name)) teams.set(name, {
+      homeWeight: 0, homeScored: 0, homeConceded: 0,
+      awayWeight: 0, awayScored: 0, awayConceded: 0,
+    });
+    return teams.get(name);
+  };
+  const ordered = rows.filter((row) => row.match_date < targetDate)
+    .sort((a, b) => a.match_date.localeCompare(b.match_date));
+  for (const match of ordered) {
+    const ageDays = Math.max(0, (targetMs - Date.parse(match.match_date + "T00:00:00.000Z")) / 86400000);
+    const weight = Math.exp(-Math.LN2 * ageDays / MODEL_HALF_LIFE_DAYS);
+    const home = team(match.home_team);
+    const away = team(match.away_team);
+    homeGoals += match.home_goals * weight;
+    awayGoals += match.away_goals * weight;
+    weightTotal += weight;
+    home.homeWeight += weight;
+    home.homeScored += match.home_goals * weight;
+    home.homeConceded += match.away_goals * weight;
+    away.awayWeight += weight;
+    away.awayScored += match.away_goals * weight;
+    away.awayConceded += match.home_goals * weight;
+    const result = match.home_goals > match.away_goals ? 0 : match.home_goals === match.away_goals ? 1 : 2;
+    outcomeWeights[result] += weight;
+    const homeRating = ratings.get(match.home_team) ?? 1500;
+    const awayRating = ratings.get(match.away_team) ?? 1500;
+    const expected = 1 / (1 + 10 ** ((awayRating - homeRating - 60) / 400));
+    const actualHome = result === 0 ? 1 : result === 1 ? 0.5 : 0;
+    const delta = 20 * (actualHome - expected);
+    ratings.set(match.home_team, homeRating + delta);
+    ratings.set(match.away_team, awayRating - delta);
+  }
+  if (!weightTotal) return null;
+  return { teams, ratings, outcomeWeights, averageHomeGoals: homeGoals / weightTotal,
+    averageAwayGoals: awayGoals / weightTotal };
+}
+
+function neobetPoisson(rate) {
+  const lambda = Math.max(0.1, Math.min(5, rate));
+  const values = [Math.exp(-lambda)];
+  for (let goals = 1; goals <= MODEL_MAX_GOALS; goals += 1) values.push(values[goals - 1] * lambda / goals);
+  return normalize(values);
+}
+
+function neobetRate(team, side, metric, average) {
+  if (!team) return average;
+  const weight = side === "home" ? team.homeWeight : team.awayWeight;
+  const total = side === "home"
+    ? (metric === "scored" ? team.homeScored : team.homeConceded)
+    : (metric === "scored" ? team.awayScored : team.awayConceded);
+  return (total + MODEL_SHRINKAGE_MATCHES * average) / (weight + MODEL_SHRINKAGE_MATCHES);
+}
+
+function neobetModelLabsRaw(match, stats) {
+  if (!stats) return [1 / 3, 1 / 3, 1 / 3];
+  const home = stats.teams.get(match.home_team);
+  const away = stats.teams.get(match.away_team);
+  const avgHome = Math.max(0.1, stats.averageHomeGoals);
+  const avgAway = Math.max(0.1, stats.averageAwayGoals);
+  const homeAttack = neobetRate(home, "home", "scored", avgHome) / avgHome;
+  const homeDefence = neobetRate(home, "home", "conceded", avgAway) / avgAway;
+  const awayAttack = neobetRate(away, "away", "scored", avgAway) / avgAway;
+  const awayDefence = neobetRate(away, "away", "conceded", avgHome) / avgHome;
+  const homeScores = neobetPoisson(avgHome * homeAttack * awayDefence);
+  const awayScores = neobetPoisson(avgAway * awayAttack * homeDefence);
+  const poisson = [0, 0, 0];
+  for (let h = 0; h <= MODEL_MAX_GOALS; h += 1) {
+    for (let a = 0; a <= MODEL_MAX_GOALS; a += 1) {
+      poisson[h > a ? 0 : h === a ? 1 : 2] += homeScores[h] * awayScores[a];
+    }
+  }
+  const poissonTotal = poisson.reduce((sum, value) => sum + value, 0);
+  const poissonProbabilities = poisson.map((value) => value / poissonTotal);
+  const homeRating = stats.ratings.get(match.home_team) ?? 1500;
+  const awayRating = stats.ratings.get(match.away_team) ?? 1500;
+  const eloHome = 1 / (1 + 10 ** ((awayRating - homeRating - 60) / 400));
+  const totalOutcomes = stats.outcomeWeights.reduce((sum, value) => sum + value, 0);
+  const drawRate = totalOutcomes ? stats.outcomeWeights[1] / totalOutcomes : 1 / 3;
+  const elo = [(1 - drawRate) * eloHome, drawRate, (1 - drawRate) * (1 - eloHome)];
+  return normalize(poissonProbabilities.map((value, index) => 0.65 * value + 0.35 * elo[index]));
+}
+
 function summarize(items) {
   if (!items.length) return { matches: 0, accuracy: null, multiclass_brier_score: null, log_loss: null, mean_ece: null };
   let correct = 0;
@@ -100,6 +195,7 @@ function evaluateCompetition(rows, testSeason) {
   for (const date of dates) {
     const dateRows = testRows.filter((row) => row.match_date === date);
     const baseline = normalize(priorOutcomes);
+    const neoBetStats = neobetWeightedStats(rows, date);
     for (const match of dateRows) {
       const result = predictFootball1X2(rows, {
         scheduled_at: date + "T23:59:00Z",
@@ -110,6 +206,7 @@ function evaluateCompetition(rows, testSeason) {
         actual: actual(match),
         probabilities: [result.probabilities.home, result.probabilities.draw, result.probabilities.away],
         baseline,
+        neobet_model_labs: neobetModelLabsRaw(match, neoBetStats),
       });
     }
     for (const match of dateRows) priorOutcomes[actual(match)] += 1;
@@ -120,6 +217,9 @@ function evaluateCompetition(rows, testSeason) {
     test_matches_available: testRows.length,
     scored_matches: predictions.length,
     kairo: summarize(predictions),
+    neobet_model_labs_v0_2_0_raw: summarize(predictions.map((item) => ({
+      actual: item.actual, probabilities: item.neobet_model_labs,
+    }))),
     rolling_competition_outcome_baseline: summarize(predictions.map((item) => ({
       actual: item.actual, probabilities: item.baseline,
     }))),
@@ -149,7 +249,7 @@ async function main() {
     source: "OpenFootball historical results in remote D1",
     source_license: "CC0",
     model: { id: "kairo-dixon-coles-elo-challenger-1-0-1", version: "1.0.1", calibration: "none", publication: "not approved" },
-    method: "Per competition, the latest complete double round-robin season is held out. KAIRO predicts each date using only earlier results from that competition; no same-day or future results are included. The comparator is a rolling competition outcome-frequency baseline with a symmetric Dirichlet prior.",
+    method: "Per competition, the latest complete double round-robin season is held out. KAIRO predicts each date using only earlier results from that competition; no same-day or future results are included. The comparison includes NeoBet Model Labs v0.2.0 raw Poisson/Elo output (before its separate calibration stage) and a rolling competition outcome-frequency baseline with a symmetric Dirichlet prior.",
     total_history_rows: rows.length,
     publication_status: "evaluation_only_not_approved_for_publication",
     competitions: evaluations,
@@ -164,16 +264,18 @@ async function main() {
       "- Source: OpenFootball historical results (CC0), already stored in remote D1.",
       "- Latest complete double round-robin season per competition is held out; same-day scores are never used.",
       "- KAIRO is uncalibrated and evaluation-only. No picks are approved.", "",
-      "| Competition | Held-out season | Matches | KAIRO Brier | Baseline Brier | KAIRO log loss | Baseline log loss | Status |",
-      "|---|---|---:|---:|---:|---:|---:|---|",
+      "| Competition | Held-out season | Matches | KAIRO Brier | NeoBet raw Brier | Prior Brier | KAIRO log loss | NeoBet raw log loss | Status |",
+      "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ];
     for (const item of evaluations) {
       const k = item.kairo;
+      const n = item.neobet_model_labs_v0_2_0_raw;
       const b = item.rolling_competition_outcome_baseline;
       lines.push("| " + item.competition + " | " + (item.test_season || "—") + " | " +
         (k?.matches ?? 0) + " | " + (k?.multiclass_brier_score?.toFixed(4) ?? "—") + " | " +
+        (n?.multiclass_brier_score?.toFixed(4) ?? "—") + " | " +
         (b?.multiclass_brier_score?.toFixed(4) ?? "—") + " | " +
-        (k?.log_loss?.toFixed(4) ?? "—") + " | " + (b?.log_loss?.toFixed(4) ?? "—") +
+        (k?.log_loss?.toFixed(4) ?? "—") + " | " + (n?.log_loss?.toFixed(4) ?? "—") +
         " | " + item.status + " |");
     }
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
