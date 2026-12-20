@@ -3,8 +3,8 @@
 // the target fixture. They are not calibrated or approved for public picks.
 
 export const KAIRO_MODEL_VERSION = "1.0.1";
-export const KAIRO_FOOTBALL_MODEL_ID = "kairo-dixon-coles-elo-challenger-1-0-0";
-export const KAIRO_BASKETBALL_MODEL_ID = "kairo-margin-elo-challenger-1-0-0";
+export const KAIRO_FOOTBALL_MODEL_ID = "kairo-dixon-coles-elo-challenger-1-0-1";
+export const KAIRO_BASKETBALL_MODEL_ID = "kairo-margin-elo-challenger-1-0-1";
 
 const HALF_LIFE_DAYS = 730;
 const SHRINKAGE_MATCHES = 8;
