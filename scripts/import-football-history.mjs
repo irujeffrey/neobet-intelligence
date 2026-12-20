@@ -113,11 +113,7 @@ async function main() {
     const batch = rows.slice(offset, offset + 25);
     const values = batch.map((row) => `(${columns.map((column) => sql(row[column])).join(",")})`).join(",\n");
     statements.push(
-      `INSERT INTO historical_match_results (${columns.join(",")}) VALUES\n${values}\n` +
-      "ON CONFLICT(id) DO UPDATE SET " +
-      "competition_name=excluded.competition_name,season=excluded.season,match_date=excluded.match_date," +
-      "home_team=excluded.home_team,away_team=excluded.away_team,home_goals=excluded.home_goals," +
-      "away_goals=excluded.away_goals,source_url=excluded.source_url,imported_at=strftime('%Y-%m-%dT%H:%M:%fZ','now');",
+      `INSERT OR IGNORE INTO historical_match_results (${columns.join(",")}) VALUES\n${values};`,
     );
   }
 

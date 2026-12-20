@@ -5,6 +5,7 @@ import test from "node:test";
 const workflow = fs.readFileSync(".github/workflows/import-football-history.yml", "utf8");
 const generatorWorkflow = fs.readFileSync(".github/workflows/generate-football-shadow-predictions.yml", "utf8");
 const historyVerifier = fs.readFileSync("scripts/verify-football-history.mjs", "utf8");
+const historyImporter = fs.readFileSync("scripts/import-football-history.mjs", "utf8");
 const indexOf = (text) => workflow.indexOf(text);
 
 test("historical workflow runs at 05:00 Africa/Lagos and does not overlap", () => {
@@ -29,4 +30,9 @@ test("history verification retries transient remote D1 visibility failures", () 
   assert.match(historyVerifier, /Remote D1 history verification attempt/);
   assert.match(historyVerifier, /if \(!rows\.length \|\| total === 0\)/);
   assert.match(historyVerifier, /total < Number\(expected\.total_completed_matches \|\| 0\)/);
+});
+
+test("historical imports avoid the high-read upsert path", () => {
+  assert.match(historyImporter, /INSERT OR IGNORE INTO historical_match_results/);
+  assert.doesNotMatch(historyImporter, /ON CONFLICT\(id\) DO UPDATE/);
 });
