@@ -43,5 +43,6 @@ Every football competition now receives a shadow model profile. Competitions wit
 - `DEVELOPMENT_STATUS.md` — current implementation status and next stage.
 - `DECISIONS.md` — architecture decisions.
 - `PROVIDER_LICENSING.md` — provider permission register.
+- `MODEL_EVALUATION.md` — chronological model evaluation results and publication gates.
 - `API_USAGE.md` — usage and request accounting plan.
 - `DEPLOYMENT_GUIDE.md` — initial Cloudflare publishing notes.
