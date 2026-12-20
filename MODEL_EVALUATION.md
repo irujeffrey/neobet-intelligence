@@ -36,7 +36,7 @@ This is encouraging evidence for further testing, not proof of durable superiori
 
 - **Report generated:** 2026-12-20
 - **Source:** OpenFootball historical match results stored in remote D1; source license CC0.
-- **Coverage:** 50,933 valid historical result rows across 21 discovered competitions. Twelve competitions had enough complete double round-robin seasons to evaluate; eight were reported as insufficient and one known multi-stage competition was explicitly excluded rather than forcing a partial phase into a test.
+- **Coverage:** 50,933 valid historical result rows across 21 discovered competitions. Twenty-four competitions were discovered: twelve had enough complete double round-robin seasons to evaluate, three were reported as insufficient, and nine known multi-stage or unverified formats were explicitly excluded rather than forcing partial phases into a test.
 - **Protocol:** The latest complete season available for each eligible competition was held out. Every fixture date was predicted using only results dated strictly before that date. Same-day results were excluded from all forecasts.
 - **Models:** KAIRO Dixon-Coles/Poisson plus Elo challenger v1.0.1 versus NeoBet Model Labs v0.2.0 raw 65% Poisson/35% Elo output, before its separate calibration stage. A rolling competition outcome-frequency baseline was also scored.
 - **Calibration:** Neither model was calibrated in this comparison. No forecast was published.
@@ -73,6 +73,6 @@ KAIRO had the better Brier score in 7 of 12 competitions, better log loss in 8 o
 
 ### Historical coverage caveat
 
-The held-out season is not equally recent in every competition. Available complete test seasons ranged from 2020-21 for some leagues to 2025-26 for others. J1 League, Russian Premier League, and Süper Lig were evaluated on 2020/21; Ligue 1 and Eredivisie on 2024-25; the remaining evaluated competitions mainly on 2025-26. The Austrian Bundesliga was explicitly excluded because the imported 2023-24 rows cover only its regular double round-robin phase and omit the post-split championship/relegation phase. Older holdouts must not be presented as current-season performance.
+The held-out season is not equally recent in every competition. Available complete test seasons ranged from 2020-21 for some leagues to 2025-26 for others. J1 League, Russian Premier League, and Süper Lig were evaluated on 2020/21; Ligue 1 and Eredivisie on 2024-25; the remaining evaluated competitions mainly on 2025-26. The Austrian, Australian, Belgian, Swiss, Colombian, Czech, Greek, Hungarian, and Argentine competitions are excluded by a documented format/coverage registry until their full season structures are verified. For example, the imported Austrian 2023-24 rows cover only the regular double round-robin phase and omit the post-split championship/relegation phase. Older holdouts must not be presented as current-season performance.
 
 KAIRO remains an uncalibrated research challenger and **NO BET**. Forward monitoring, recent data coverage, calibration on separate validation periods, and additional untouched tests are required before any publication decision.
