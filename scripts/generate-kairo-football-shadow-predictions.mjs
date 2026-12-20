@@ -59,7 +59,7 @@ function insertPrediction(row) {
     ${sql(row.selection)}, 'no_bet', ${row.probability.toFixed(10)}, 0, NULL, NULL,
     ${sql(row.data_quality)}, NULL, 0, NULL,
     'KAIRO is an uncalibrated research challenger; public selection is prohibited.',
-    ${sql(row.explanation)}, ${sql(MODEL_NAME)}, ${sql(KAIRO_MODEL_VERSION)}, 'draft', NULL
+    ${sql(row.explanation)}, ${sql(row.model_name)}, ${sql(KAIRO_MODEL_VERSION)}, 'draft', NULL
   );`;
 }
 
@@ -119,12 +119,13 @@ async function main() {
     if (!competitionFixtures.length) continue;
     const slug = competitionSlug(competition);
     const modelVersionId = `kairo-football-${slug}-challenger-${KAIRO_MODEL_VERSION.replaceAll(".", "-")}`;
+    const competitionModelName = `${MODEL_NAME}-${slug}`;
     const dates = competitionHistory.map((row) => row.match_date).sort();
     sqlStatements.push(`INSERT OR IGNORE INTO model_versions (
       id, sport, model_name, version, calibration_method, calibration_status,
       training_data_start, training_data_end
     ) VALUES (
-      ${sql(modelVersionId)}, 'football', ${sql(MODEL_NAME)}, ${sql(KAIRO_MODEL_VERSION)},
+      ${sql(modelVersionId)}, 'football', ${sql(competitionModelName)}, ${sql(KAIRO_MODEL_VERSION)},
       'Dixon-Coles Poisson + chronological Elo blend; uncalibrated challenger; competition=${competition}; paired with ${primaryModelId}',
       'unverified', ${sql(dates[0] || null)}, ${sql(dates.at(-1) || null)}
     );`);
@@ -148,7 +149,7 @@ async function main() {
       const probabilities = prediction.probabilities;
       for (const selection of OUTCOMES) {
         sqlStatements.push(insertPrediction({
-          fixture_id: fixture.fixture_id, model_version_id: modelVersionId, selection,
+          fixture_id: fixture.fixture_id, model_version_id: modelVersionId, model_name: competitionModelName, selection,
           probability: probabilities[selection], data_quality,
           explanation,
         }));
