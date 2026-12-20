@@ -45,7 +45,7 @@
     }).join("") + '<div class="certainty-item"><span class="certainty-swatch no-bet-swatch"></span><div><strong>NO BET</strong><small>Insufficient data</small></div></div>';
   }
 
-  const pageNames = { home: "Overview", football: "Football centre", basketball: "Basketball centre", picks: "Best picks", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "System status" };
+  const pageNames = { home: "Overview", football: "Football centre", kairo: "KAIRO forecasts", basketball: "Basketball centre", picks: "Best picks", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "System status" };
   function refreshOverviewClock() {
     const now = new Date();
     const dateText = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now).toUpperCase();
@@ -63,6 +63,7 @@
   const emptyNotice = (label, title, body) => `<div class="page-empty"><div class="page-empty-mark">✳</div><div><div class="empty-label"><span></span> ${label}</div><h3>${title}</h3><p>${body}</p></div></div>`;
   const pageMarkup = {
     football: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> SPORT CENTRE</div><h1>Football<span class="title-period">.</span></h1><p class="subhead">Upcoming fixtures from Football-Data.org, shown in your local time.</p></div><span class="page-status">● FOOTBALL-DATA.ORG FEED</span></div><section class="page-panel fixtures-panel"><div class="fixture-toolbar"><div><div class="eyebrow small-eyebrow">MATCH SCHEDULE</div><h2>Upcoming fixtures</h2></div><button class="button button-quiet" type="button" data-refresh-football>↻ Refresh</button></div><div class="sports-fixture-list" id="football-fixture-list" aria-live="polite"><p class="fixture-message">Loading upcoming football fixtures…</p></div></section><section class="page-panel shadow-disclosure"><strong>Today’s football forecasts</strong><p>Open the daily board for model forecasts across today’s competitions. These are not approved bets: every selection remains NO BET, and estimates are hidden when data or model checks fail.</p><button class="button button-quiet" type="button" data-goto="model-lab">View today’s forecasts →</button></section><section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">CERTAINTY GUIDE</div><h2>Same calibrated scale for every market</h2></div></div><div class="certainty-legend page-legend"></div><p class="panel-footnote">A grey NO BET status applies whenever data quality, model calibration, odds freshness, or uncertainty checks fail.</p></section>`,
+    kairo: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> INDEPENDENT MODEL</div><h1>KAIRO<span class="title-period">.</span></h1><p class="subhead">Independent football forecasts, published openly with a transparent record.</p></div><div class="shadow-page-actions"><span class="page-status">PUBLIC EXPERIMENTAL MODEL</span><button class="button button-quiet" type="button" data-refresh-kairo>↻ Refresh forecasts</button></div></div><section class="page-panel shadow-disclosure"><div class="shadow-league-heading"><strong>KAIRO Hybrid · Football 1X2</strong><span class="fixture-no-bet shadow-no-bet">EXPERIMENTAL · NO BET</span></div><p>KAIRO is available to all visitors. Its probabilities are experimental estimates from an independent Dixon–Coles Poisson and Elo blend. The model has not completed calibration or enough prospective paired testing to establish predictive performance. Every displayed forecast is for information and research only, not a betting recommendation.</p><p class="panel-footnote">Fixtures are shown with source quality and update context. A forecast is withheld when the probability set is incomplete, the fixture data is not rated good, or the source is stale.</p></section><div id="kairo-board-content" aria-live="polite"><p class="fixture-message">Loading public KAIRO forecasts…</p></div>` ,
     basketball: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> SPORT CENTRE</div><h1>Basketball<span class="title-period">.</span></h1><p class="subhead">NBA and WNBA analysis, subject to provider public-display permissions, with a separate experimental NBA model board.</p></div><span class="page-status">● PUBLIC FEED · LICENSE GATED</span></div><section class="page-panel fixtures-panel"><div class="fixture-toolbar"><div><div class="eyebrow small-eyebrow">MATCH SCHEDULE</div><h2>Upcoming fixtures</h2></div><button class="button button-quiet" type="button" data-refresh-basketball>↻ Refresh</button></div><div class="sports-fixture-list" id="basketball-fixture-list" aria-live="polite"><p class="fixture-message">Loading upcoming basketball fixtures…</p></div></section><section class="page-panel shadow-disclosure"><div class="shadow-league-heading"><strong>Today’s experimental NBA picks</strong><span class="fixture-no-bet shadow-no-bet">NO BET · EXPERIMENTAL</span></div><p>Eligible games show the leading score-history estimate and exact probability. The model is uncalibrated, betting value is not assessed, and every game remains grey NO BET. Estimates are hidden if source licensing, fixture quality, freshness, or timing checks fail.</p><button class="button button-quiet" type="button" data-refresh-basketball-experiment>↻ Refresh NBA experiment</button><div id="basketball-shadow-content" aria-live="polite"><p class="fixture-message">Loading today’s NBA experimental estimates…</p></div></section><section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">CERTAINTY GUIDE</div><h2>Same calibrated scale for every market</h2></div></div><div class="certainty-legend page-legend"></div><p class="panel-footnote">Experimental NBA probabilities do not receive certainty colours until calibration and publication checks pass. A grey NO BET status applies when those checks fail.</p></section>`,
     picks: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> DAILY FOOTBALL BOARD</div><h1>Best picks<span class="title-period">.</span></h1><p class="subhead">Today’s football forecasts appear below as unverified model outputs and remain NO BET.</p></div><div class="shadow-page-actions"><span class="page-status shadow-status">FORECASTS · UNVERIFIED · NO BET</span><button class="button button-quiet" type="button" data-refresh-shadow>↻ Refresh today</button></div></div>${emptyNotice("UNVERIFIED FORECASTS", "Current model forecasts are shown below.", "These are live model forecasts, not verified betting recommendations. Current-season forward testing is incomplete, so every selection remains NO BET. Odds and betting value are not assessed.")}<section class="page-panel shadow-disclosure"><strong>Daily football model forecasts · unverified</strong><p>Today’s leading 1X2 estimates across eligible football competitions appear below. Every card keeps its unverified and NO BET labels. NBA estimates remain hidden until the provider’s public-display terms allow sharing.</p><div class="experimental-board-link"><span>NBA EXPERIMENTAL BOARD</span><button class="button button-quiet" type="button" data-goto="basketball">Open Basketball page →</button></div></section><div id="shadow-lab-content" aria-live="polite"><p class="fixture-message">Loading today’s football forecasts…</p></div><section class="page-panel"><div class="eyebrow small-eyebrow">APPROVAL GATES</div><div class="principle-grid"><div><b>01</b><strong>Calibration</strong><small>Chronological held-out performance must support published probabilities.</small></div><div><b>02</b><strong>Data reliability</strong><small>Fixture data must be good quality and updated within seven days.</small></div><div><b>03</b><strong>Betting value</strong><small>Value remains separate; model forecasts do not assess odds.</small></div></div></section>`,
     performance: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> TRACK RECORD</div><h1>Performance<span class="title-period">.</span></h1><p class="subhead">A transparent record of published predictions and settled outcomes.</p></div></div><section class="stats-grid page-stats"><article class="stat-card"><div class="stat-heading">SETTLED PREDICTIONS</div><div class="stat-value">—</div><div class="stat-foot muted">No settled records</div></article><article class="stat-card"><div class="stat-heading">ACCURACY</div><div class="stat-value">—<small>%</small></div><div class="stat-foot muted">Not yet available</div></article><article class="stat-card"><div class="stat-heading">BRIER SCORE</div><div class="stat-value">—</div><div class="stat-foot muted">Requires settled outcomes</div></article><article class="stat-card"><div class="stat-heading">LOG LOSS</div><div class="stat-value">—</div><div class="stat-foot muted">Requires settled outcomes</div></article></section>${emptyNotice("NO SETTLED RESULTS", "The record begins when predictions are published.", "Performance will be calculated from the permanent prediction audit. No historical results or ROI are fabricated.")}`,
@@ -91,6 +92,8 @@
     content.innerHTML = page === "home" ? homeMarkup : (pageMarkup[page] || pageMarkup["match-analysis"]);
     content.querySelectorAll(".page-legend").forEach(renderLegend);
     if (page === "football") loadSportFixtures(content, "football");
+    if (page === "kairo") loadKairoBoard(content);
+    if (page === "kairo") loadKairoBoard(content);
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
     if (page === "performance") loadPerformance(content);
@@ -192,6 +195,95 @@
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
     if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); }
+  }
+
+  async function loadKairoBoard(content) {
+    const target = content.querySelector("#kairo-board-content");
+    if (!target) return;
+    const refresh = content.querySelector("[data-refresh-kairo]");
+    if (refresh) refresh.onclick = () => loadKairoBoard(content);
+    target.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "fixture-message";
+    loading.textContent = "Loading public KAIRO forecasts…";
+    target.append(loading);
+    try {
+      const response = await fetch("/api/kairo", { cache: "no-store" });
+      if (!response.ok) throw new Error("KAIRO forecasts unavailable");
+      const result = await response.json();
+      target.replaceChildren();
+      const updated = document.createElement("p");
+      updated.className = "panel-footnote shadow-updated";
+      updated.textContent = `Last refreshed ${new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(result.generated_at))} · Nigeria time (WAT)`;
+      target.append(updated);
+      const matches = Array.isArray(result.forecasts) ? result.forecasts : [];
+      if (!matches.length) {
+        const empty = document.createElement("p");
+        empty.className = "fixture-message";
+        empty.textContent = "No upcoming KAIRO forecasts are currently available. The board will populate after the next successful model run.";
+        target.append(empty);
+        return;
+      }
+      const groups = new Map();
+      for (const match of matches) {
+        const competition = match.competition || "Other competitions";
+        if (!groups.has(competition)) groups.set(competition, []);
+        groups.get(competition).push(match);
+      }
+      for (const [competition, fixtures] of groups) {
+        const section = document.createElement("section");
+        section.className = "page-panel shadow-league";
+        const heading = document.createElement("div");
+        heading.className = "shadow-league-heading";
+        const title = document.createElement("h2");
+        title.textContent = competition;
+        const count = document.createElement("span");
+        count.className = "fixture-no-bet shadow-no-bet";
+        count.textContent = `${fixtures.length} FORECAST${fixtures.length === 1 ? "" : "S"}`;
+        heading.append(title, count);
+        section.append(heading);
+        const list = document.createElement("div");
+        list.className = "shadow-forecast-list";
+        for (const match of fixtures) {
+          const card = document.createElement("article");
+          card.className = "shadow-forecast-card";
+          const teams = document.createElement("strong");
+          teams.textContent = `${match.home_team} vs ${match.away_team}`;
+          const time = document.createElement("time");
+          time.dateTime = match.scheduled_at;
+          time.textContent = Number.isFinite(Date.parse(match.scheduled_at))
+            ? new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(match.scheduled_at)) + " WAT"
+            : "Kickoff unavailable";
+          const copy = document.createElement("div");
+          copy.className = "shadow-forecast-copy";
+          const forecast = document.createElement("p");
+          forecast.className = "shadow-model-pick";
+          if (match.probabilities) {
+            const p = match.probabilities;
+            const best = ["home", "draw", "away"].reduce((a, b) => p[b] > p[a] ? b : a, "home");
+            const selected = best === "home" ? match.home_team : best === "away" ? match.away_team : "Draw";
+            forecast.textContent = `KAIRO lean: ${selected} · ${(p[best] * 100).toFixed(1)}% | Home ${(p.home * 100).toFixed(1)}% · Draw ${(p.draw * 100).toFixed(1)}% · Away ${(p.away * 100).toFixed(1)}%`;
+          } else {
+            forecast.textContent = "Probability withheld: fixture data quality or freshness did not pass the display check.";
+          }
+          const note = document.createElement("p");
+          note.textContent = `Data quality: ${match.data_quality || "unknown"} · Model ${match.model_version || "version unavailable"} · ${match.reason || "Experimental estimate; NO BET."}`;
+          copy.append(forecast, note);
+          const badge = document.createElement("span");
+          badge.className = "fixture-no-bet shadow-no-bet";
+          badge.textContent = "NO BET";
+          card.append(teams, time, copy, badge);
+          list.append(card);
+        }
+        section.append(list);
+        target.append(section);
+      }
+    } catch {
+      const error = document.createElement("p");
+      error.className = "fixture-message fixture-error";
+      error.textContent = "KAIRO forecasts could not be loaded. Please try again later.";
+      target.replaceChildren(error);
+    }
   }
 
   async function loadShadowLab(content) {
