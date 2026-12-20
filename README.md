@@ -18,7 +18,7 @@ The **Monitor NeoBet NBA shadow forecasts** workflow runs after the daily sports
 
 ## Independent KAIRO challenger models
 
-The KAIRO Hybrid Model Lab contains separate football 1X2 and basketball moneyline challenger engines. These deterministic models use only completed results dated before each target fixture and are tested for same-day/future-data leakage. They are independent challengers for offline comparison only: they are uncalibrated, do not publish predictions, do not create picks, and remain NO BET. They must pass chronological out-of-sample evaluation and provider/licensing checks before any public integration.
+The KAIRO Hybrid Model Lab contains separate football 1X2 and basketball moneyline challenger engines. Version 1.0.1 validates calendar dates, rejects invalid/identical team identities, and guards against sparse-goal numerical failures. The manual **Evaluate NeoBet KAIRO challengers** workflow runs a latest-complete-season chronological football holdout per competition and a licensed BoxScore Lab CC BY 4.0 NBA cross-season comparison. Reports compare KAIRO with explicit statistical/Elo baselines using accuracy, Brier score, log loss, and calibration error where available. Same-day results are excluded from each forecast. KAIRO remains uncalibrated, does not publish predictions or create picks, and remains NO BET; evaluation alone cannot approve public integration.
 
 ## Certainty system
 
