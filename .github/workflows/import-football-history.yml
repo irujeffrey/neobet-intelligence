@@ -11,6 +11,7 @@ on:
       - "scripts/generate-kairo-football-shadow-predictions.mjs"
       - "scripts/kairo-hybrid-models.mjs"
       - "scripts/verify-football-shadow-predictions.mjs"
+      - "scripts/verify-football-history.mjs"
       - "scripts/evaluate-kairo-neobet-prospective.mjs"
   workflow_dispatch:
   schedule:
