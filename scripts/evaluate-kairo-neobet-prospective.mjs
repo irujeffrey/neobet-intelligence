@@ -154,7 +154,9 @@ async function main() {
     : "Not available | — | — | 0";
   const markdown = [
     "# KAIRO vs NeoBet prospective football comparison", "",
-    "- **KAIRO status: OPERATIONAL (shadow-only; not approved for public picks)**",\n    `- Persisted KAIRO forecast rows: **${kairoPredictionRows}** across **${kairoForecastFixtures}** fixtures and **${kairoModelVersions}** model versions`,\n    `- Paired completed fixtures: **${paired.length}**`,
+    "- **KAIRO status: OPERATIONAL (shadow-only; not approved for public picks)**",
+    `- Persisted KAIRO forecast rows: **${kairoPredictionRows}** across **${kairoForecastFixtures}** fixtures and **${kairoModelVersions}** model versions`,
+    `- Paired completed fixtures: **${paired.length}**`,
     "- Only forecasts recorded before kickoff are eligible.",
     "- Both engines remain draft, NO BET, and uncalibrated; this report does not authorize publication.",
     "", "| Engine | Accuracy | Multiclass Brier (lower better) | Log loss (lower better) | Paired fixtures |",
