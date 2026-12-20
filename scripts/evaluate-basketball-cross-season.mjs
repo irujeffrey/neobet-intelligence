@@ -330,6 +330,7 @@ async function main() {
     game_counts: { parameter_selection: selection.metrics.games, training: train.length, calibration_validation: validation.length, final_untouched_test: test.length, paired_games_by_season: Object.fromEntries([...seasons].map(([season, games]) => [season, games.length])) },
     parameter_selection: { season: PARAMETER_SELECTION_SEASON, warmup_season: "2022-23", objective: "lowest log loss", candidates_evaluated: PARAMETER_GRID.k_factor.length * PARAMETER_GRID.home_advantage_elo.length * PARAMETER_GRID.season_carryover.length, selected: selection.parameters, selected_season_metrics: selection.metrics, fixed_reference: FIXED_REFERENCE },
     model: { name: "NBA Elo home-win probability baseline", ...selection.parameters, temperature_fitted_only_on: VALIDATION_SEASON, fitted_temperature: temperature, baseline_home_win_rate_fitted_before_test: homeRate },
+    challenger: { name: "KAIRO margin-adjusted Elo", model_version: "1.0.1", calibrated: false, evaluated_on: TEST_SEASON, decision: "NO BET", metrics: metricsByMethod.kairo_margin_elo_challenger },
     validation_metrics: { tuned_raw_elo_log_loss: logLoss(validation), tuned_temperature_scaled_elo_log_loss: logLoss(validation, (p) => sigmoid(logit(p) / temperature)) },
     held_out_test_metrics: metricsByMethod,
     public_status: "evaluation only; no basketball probabilities or picks approved for publication; keep NO BET safeguards",
