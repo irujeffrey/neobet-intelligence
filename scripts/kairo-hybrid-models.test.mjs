@@ -65,3 +65,24 @@ test("KAIRO basketball challenger excludes same-day and future results", () => {
   assert.equal(contaminated.probability, baseline.probability);
   assert.equal(contaminated.history_games, baseline.history_games);
 });
+
+test("KAIRO rejects invalid dates and identical or empty team identities", () => {
+  assert.throws(() => predictFootball1X2(footballHistory, {
+    scheduled_at: "2026-02-30T19:00:00Z", home_team: "Alpha", away_team: "Beta",
+  }));
+  assert.throws(() => predictFootball1X2(footballHistory, {
+    scheduled_at: "2026-02-01T19:00:00Z", home_team: "Alpha FC", away_team: "Alpha",
+  }));
+  assert.throws(() => predictFootball1X2(footballHistory, {
+    scheduled_at: "2026-02-01T19:00:00Z", home_team: "!!!", away_team: "Beta",
+  }));
+});
+
+test("KAIRO remains finite when historical scores are all zero", () => {
+  const result = predictFootball1X2([
+    { match_date: "2026-01-01", home_team: "Alpha", away_team: "Beta", home_goals: 0, away_goals: 0 },
+    { match_date: "2026-01-02", home_team: "Beta", away_team: "Alpha", home_goals: 0, away_goals: 0 },
+  ], { scheduled_at: "2026-01-03T18:00:00Z", home_team: "Alpha", away_team: "Beta" });
+  assert.ok(Object.values(result.probabilities).every(Number.isFinite));
+  assert.ok(Math.abs(Object.values(result.probabilities).reduce((a, b) => a + b, 0) - 1) < 1e-10);
+});
