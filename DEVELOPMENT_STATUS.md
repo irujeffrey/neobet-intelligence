@@ -27,6 +27,11 @@
 - Provider sync prepared for football-data.org football fixtures/results and API Ninjas NBA/WNBA schedules/results.
 - Provider credentials are read only by the GitHub Actions sync job and are never put in the browser or Worker.
 
+## Independent KAIRO challenger engine
+
+- KAIRO football 1X2 and basketball moneyline challenger models are now included in the main branch with deterministic tests for probability bounds and same-day/future-data leakage.
+- KAIRO remains an independent, uncalibrated offline challenger. It does not publish predictions or alter NeoBet Model Labs outputs. Chronological evaluation, calibration, and a separate performance comparison are still required before any public integration.
+
 ## Needs to be uploaded and run through GitHub
 
 - Commit the prepared multi-competition importer, evaluator, and workflows.
