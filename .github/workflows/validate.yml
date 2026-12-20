@@ -28,7 +28,7 @@ jobs:
           node --check src/index.js
           node --check scripts/security-headers-contract.test.mjs
           node --check scripts/accessibility-contract.test.mjs
-          node --check scripts/performance-metrics-contract.test.mjs
+          node --check scripts/performance-metrics-contract.test.mjs scripts/evaluate-kairo-football-contract.test.mjs
           node --check scripts/sync-sports-data.mjs
           node --check scripts/generate-football-shadow-predictions.mjs
           node --check scripts/evaluate-football-shadow-predictions.mjs
@@ -41,6 +41,7 @@ jobs:
           node --check scripts/football-competitions.mjs
           node --check scripts/kairo-hybrid-models.mjs
           node --check scripts/evaluate-kairo-football.mjs
+          node --check scripts/evaluate-kairo-football-contract.test.mjs
           node --check scripts/verify-football-history.mjs
           node --check scripts/verify-football-shadow-predictions.mjs
 
