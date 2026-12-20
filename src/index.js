@@ -544,7 +544,7 @@ async function api(request, env, url) {
     try {
       const result = await env.DB.prepare(`
         SELECT p.name AS provider, r.started_at, r.finished_at, r.status,
-          r.request_count, r.records_received, r.error_code
+          r.records_received
         FROM provider_sync_runs AS r
         JOIN providers AS p ON p.id = r.provider_id
         WHERE r.started_at = (
