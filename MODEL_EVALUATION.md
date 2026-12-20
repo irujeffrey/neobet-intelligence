@@ -76,3 +76,17 @@ KAIRO had the better Brier score in 7 of 12 competitions, better log loss in 8 o
 The held-out season is not equally recent in every competition. Available complete test seasons ranged from 2020-21 for some leagues to 2025-26 for others. J1 League, Russian Premier League, and Süper Lig were evaluated on 2020/21; Ligue 1 and Eredivisie on 2024-25; the remaining evaluated competitions mainly on 2025-26. The Austrian, Australian, Belgian, Swiss, Colombian, Czech, Greek, Hungarian, and Argentine competitions are excluded by a documented format/coverage registry until their full season structures are verified. For example, the imported Austrian 2023-24 rows cover only the regular double round-robin phase and omit the post-split championship/relegation phase. Older holdouts must not be presented as current-season performance.
 
 KAIRO remains an uncalibrated research challenger and **NO BET**. Forward monitoring, recent data coverage, calibration on separate validation periods, and additional untouched tests are required before any publication decision.
+
+
+## Prospective KAIRO football shadow comparison
+
+The daily football-history workflow now generates two independent draft forecast streams over the same eligible upcoming fixture set:
+
+- **NeoBet Model Labs:** the existing rolling goal-rate Poisson + Elo + Dirichlet shadow model.
+- **KAIRO:** the Dixon–Coles Poisson + chronological Elo challenger in `scripts/kairo-hybrid-models.mjs`.
+
+KAIRO records use separate competition-specific model-version IDs. The generator only uses completed historical results dated strictly before the fixture's calendar date. Same-day results are excluded. Each forecast is stored as three 1X2 probability rows with `decision=no_bet`, `calibrated=0`, `status=draft`, and no publication timestamp. The public Model Labs profile query remains scoped to the NeoBet model-name family; KAIRO is not added to the public predictions feed.
+
+After forecast generation, the workflow verifies both model families' draft/NO BET/uncalibrated invariants. It also runs `scripts/evaluate-kairo-neobet-prospective.mjs`, which evaluates only completed fixtures with forecasts created before scheduled kickoff, and compares the two engines on the same paired fixtures. It reports accuracy, multiclass Brier score, and log loss overall and by competition. The JSON report is retained as a 90-day GitHub Actions artifact.
+
+This is prospective research monitoring, not production approval. KAIRO remains uncalibrated and must not be exposed as a public pick or used to relax the NO BET gate. If no paired completed fixtures are available, the report explicitly says that no performance conclusion is available.
