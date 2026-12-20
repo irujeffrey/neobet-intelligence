@@ -25,11 +25,13 @@ async function query(sql) {
 
 const rows = await query(`SELECT p.model_version_id, p.status, p.decision, p.calibrated, COUNT(*) AS prediction_rows
   FROM predictions AS p JOIN model_versions AS m ON m.id = p.model_version_id
-  WHERE m.sport = 'football' AND m.model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%'
+  WHERE m.sport = 'football' AND (m.model_name LIKE 'rolling-goal-rate-%-dirichlet-shadow%' OR m.model_name LIKE 'kairo-dixon-coles-elo-challenger-%')
   GROUP BY p.model_version_id, p.status, p.decision, p.calibrated ORDER BY p.model_version_id;`);
 const invalid = rows.filter((row) => row.status !== "draft" || row.decision !== "no_bet" || Number(row.calibrated) !== 0);
 if (invalid.length) throw new Error(`Unsafe football shadow rows detected: ${JSON.stringify(invalid)}`);
 const total = rows.reduce((sum, row) => sum + Number(row.prediction_rows || 0), 0);
-const markdown = ["# Football shadow-row verification", "", `- **Persisted football shadow rows:** ${total.toLocaleString()}`, `- **Model groups:** ${new Set(rows.map((row) => row.model_version_id)).size}`, "- **Safeguard check:** every discovered row is `draft`, `no_bet`, and `calibrated=0`.", "", "| Model version | Status | Decision | Calibrated | Rows |", "|---|---|---|---:|---:|", ...rows.map((row) => `| ${row.model_version_id} | ${row.status} | ${row.decision} | ${row.calibrated} | ${Number(row.prediction_rows).toLocaleString()} |`), ""].join("\n");
+const kairoRows = rows.filter((row) => String(row.model_version_id).startsWith("kairo-football-"));
+const neobetRows = rows.filter((row) => !String(row.model_version_id).startsWith("kairo-football-"));
+const markdown = ["# Football shadow-row verification", "", `- **Persisted football shadow rows:** ${total.toLocaleString()}`, `- **NeoBet Model Labs rows:** ${neobetRows.reduce((sum, row) => sum + Number(row.prediction_rows || 0), 0).toLocaleString()}`, `- **KAIRO challenger rows:** ${kairoRows.reduce((sum, row) => sum + Number(row.prediction_rows || 0), 0).toLocaleString()}`, `- **Model groups:** ${new Set(rows.map((row) => row.model_version_id)).size}`, "- **Safeguard check:** every discovered row is `draft`, `no_bet`, and `calibrated=0`.", "", "| Model version | Status | Decision | Calibrated | Rows |", "|---|---|---|---:|---:|", ...rows.map((row) => `| ${row.model_version_id} | ${row.status} | ${row.decision} | ${row.calibrated} | ${Number(row.prediction_rows).toLocaleString()} |`), ""].join("\n");
 console.log(markdown);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
