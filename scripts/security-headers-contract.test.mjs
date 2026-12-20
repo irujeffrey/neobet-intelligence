@@ -17,3 +17,12 @@ test("API and static asset responses receive baseline browser security headers",
   assert.match(worker, /\.\.\.SECURITY_HEADERS/);
   assert.match(worker, /withSecurityHeaders\(await env\.ASSETS\.fetch\(request\)\)/);
 });
+
+test("public provider status does not expose request quotas or raw provider error codes", () => {
+  const start = worker.indexOf('if (url.pathname === "/api/data-status")');
+  const end = worker.indexOf('return json({ error: "Not found" }, 404)', start);
+  const route = worker.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(route, /request_count|error_code/);
+  assert.match(route, /records_received/);
+});
