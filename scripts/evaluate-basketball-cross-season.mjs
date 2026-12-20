@@ -307,7 +307,7 @@ async function main() {
     game_date: game.date, season: game.season, home_team: game.home_team, away_team: game.away_team,
     home_score: game.home_score, away_score: game.away_score,
   }));
-  const kairoTest = test.map((item) => {
+  const predictKairoSeason = (games) => games.map((item) => {
     const result = predictBasketballMoneyline(kairoHistory, {
       scheduled_at: `${item.game.date}T23:59:00Z`,
       home_team: item.game.home_team, away_team: item.game.away_team,
@@ -315,8 +315,13 @@ async function main() {
     if (!Number.isFinite(result.probability)) throw new Error(`KAIRO returned no probability for ${item.game.id}.`);
     return { ...item, probability: result.probability };
   });
+  const kairoValidation = predictKairoSeason(validation);
+  const kairoTest = predictKairoSeason(test);
+  const kairoTemperature = fitTemperature(kairoValidation);
+  const kairoScaledTest = metrics(kairoTest, (p) => sigmoid(logit(p) / kairoTemperature));
   const metricsByMethod = {
-    kairo_margin_elo_challenger: metrics(kairoTest),
+    kairo_margin_elo_challenger_raw: metrics(kairoTest),
+    kairo_margin_elo_challenger_temperature_scaled: kairoScaledTest,
     tuned_raw_elo: metrics(test),
     tuned_temperature_scaled_elo: metrics(test, (p) => sigmoid(logit(p) / temperature)),
     fixed_reference_raw_elo: metrics(fixed.get(TEST_SEASON)),
@@ -330,8 +335,8 @@ async function main() {
     game_counts: { parameter_selection: selection.metrics.games, training: train.length, calibration_validation: validation.length, final_untouched_test: test.length, paired_games_by_season: Object.fromEntries([...seasons].map(([season, games]) => [season, games.length])) },
     parameter_selection: { season: PARAMETER_SELECTION_SEASON, warmup_season: "2022-23", objective: "lowest log loss", candidates_evaluated: PARAMETER_GRID.k_factor.length * PARAMETER_GRID.home_advantage_elo.length * PARAMETER_GRID.season_carryover.length, selected: selection.parameters, selected_season_metrics: selection.metrics, fixed_reference: FIXED_REFERENCE },
     model: { name: "NBA Elo home-win probability baseline", ...selection.parameters, temperature_fitted_only_on: VALIDATION_SEASON, fitted_temperature: temperature, baseline_home_win_rate_fitted_before_test: homeRate },
-    challenger: { name: "KAIRO margin-adjusted Elo", model_version: "1.0.1", calibrated: false, evaluated_on: TEST_SEASON, decision: "NO BET", metrics: metricsByMethod.kairo_margin_elo_challenger },
-    validation_metrics: { tuned_raw_elo_log_loss: logLoss(validation), tuned_temperature_scaled_elo_log_loss: logLoss(validation, (p) => sigmoid(logit(p) / temperature)) },
+    challenger: { name: "KAIRO margin-adjusted Elo", model_version: "1.0.1", raw_calibration_status: "uncalibrated", temperature_fitted_only_on: VALIDATION_SEASON, fitted_temperature: kairoTemperature, evaluated_on: TEST_SEASON, decision: "NO BET", raw_metrics: metricsByMethod.kairo_margin_elo_challenger_raw, temperature_scaled_metrics: metricsByMethod.kairo_margin_elo_challenger_temperature_scaled },
+    validation_metrics: { tuned_raw_elo_log_loss: logLoss(validation), tuned_temperature_scaled_elo_log_loss: logLoss(validation, (p) => sigmoid(logit(p) / temperature)), kairo_raw_log_loss: logLoss(kairoValidation), kairo_temperature_scaled_log_loss: logLoss(kairoValidation, (p) => sigmoid(logit(p) / kairoTemperature)) },
     held_out_test_metrics: metricsByMethod,
     public_status: "evaluation only; no basketball probabilities or picks approved for publication; keep NO BET safeguards",
     limitations: ["This is a score-history Elo baseline, not a production model and not evidence of betting value.", "The final test is one complete past NBA season; results may not transfer to future seasons.", "WNBA is not included because the licensed historical data source used here covers NBA only.", "BoxScore Lab republishes nightly during the season; reports must be interpreted with the retrieval date and source attribution."],
@@ -343,7 +348,8 @@ async function main() {
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const methods = [
-      ["KAIRO margin-adjusted Elo challenger (uncalibrated)", metricsByMethod.kairo_margin_elo_challenger],
+      ["KAIRO margin-adjusted Elo challenger (raw)", metricsByMethod.kairo_margin_elo_challenger_raw],
+      ["KAIRO margin-adjusted Elo (temperature fitted on validation only)", metricsByMethod.kairo_margin_elo_challenger_temperature_scaled],
       ["Tuned raw Elo", metricsByMethod.tuned_raw_elo],
       ["Tuned temperature-scaled Elo", metricsByMethod.tuned_temperature_scaled_elo],
       ["Fixed Elo reference", metricsByMethod.fixed_reference_raw_elo],
@@ -353,7 +359,7 @@ async function main() {
       "# NeoBet NBA cross-season evaluation", "",
       `- Data: [BoxScore Lab NBA team game results](${report.source.url}), CC BY 4.0. Attribution: ${report.source.attribution}`,
       `- Parameter selection: ${PARAMETER_SELECTION_SEASON}, after 2022-23 warm-up; ${report.parameter_selection.candidates_evaluated} combinations compared; selected K=${selection.parameters.k_factor}, home advantage=${selection.parameters.home_advantage_elo}, season carryover=${selection.parameters.season_carryover}.`,
-      `- Temperature calibration: ${VALIDATION_SEASON} (${validation.length} games); temperature fitted only here: ${temperature.toFixed(4)}`,
+      `- Temperature calibration: ${VALIDATION_SEASON} (${validation.length} games); NeoBet Elo temperature: ${temperature.toFixed(4)}; KAIRO temperature: ${kairoTemperature.toFixed(4)}`,
       `- Untouched final test: ${TEST_SEASON} (${test.length} games)`,
       "- Ongoing 2026-27 excluded. Predictions are prequential; same-date games do not update ratings until the next date.",
       "- Public status: evaluation only. Do not publish these as approved picks; basketball remains NO BET.", "",
