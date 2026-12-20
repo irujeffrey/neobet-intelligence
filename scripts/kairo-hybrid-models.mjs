@@ -118,6 +118,19 @@ function footballHistoryStats(history, targetDate) {
   };
 }
 
+// The evaluator supplies an immutable history array for many fixtures on the same date.
+const footballStatsCache = new WeakMap();
+
+function cachedFootballHistoryStats(history, targetDate) {
+  let byDate = footballStatsCache.get(history);
+  if (!byDate) {
+    byDate = new Map();
+    footballStatsCache.set(history, byDate);
+  }
+  if (!byDate.has(targetDate)) byDate.set(targetDate, footballHistoryStats(history, targetDate));
+  return byDate.get(targetDate);
+}
+
 function shrunkRate(team, weightKey, valueKey, prior) {
   if (!team) return prior;
   return (team[valueKey] + SHRINKAGE_MATCHES * prior) / (team[weightKey] + SHRINKAGE_MATCHES);
@@ -130,7 +143,7 @@ export function predictFootball1X2(history, fixture) {
       teamKey(fixture.home_team) === teamKey(fixture.away_team)) {
     throw new Error("A valid target date and both team names are required.");
   }
-  const stats = footballHistoryStats(Array.isArray(history) ? history : [], targetDate);
+  const sourceHistory = Array.isArray(history) ? history : [];\n  const stats = cachedFootballHistoryStats(sourceHistory, targetDate);
   if (!stats) return {
     model_id: KAIRO_FOOTBALL_MODEL_ID, model_version: KAIRO_MODEL_VERSION,
     status: "INSUFFICIENT_HISTORY", calibrated: false, probabilities: null, history_matches: 0,
