@@ -150,7 +150,7 @@ async function main() {
       for (const selection of OUTCOMES) {
         sqlStatements.push(insertPrediction({
           fixture_id: fixture.fixture_id, model_version_id: modelVersionId, model_name: competitionModelName, selection,
-          probability: probabilities[selection], data_quality,
+          probability: probabilities[selection], data_quality: dataQuality,
           explanation,
         }));
         preparedRows += 1;
