@@ -244,10 +244,10 @@
         const bestHeading = document.createElement("div");
         bestHeading.className = "shadow-league-heading";
         const bestTitle = document.createElement("strong");
-        bestTitle.textContent = "KAIRO best pick";
+        bestTitle.textContent = "KAIRO Pick of the Day";
         const bestBadge = document.createElement("span");
         bestBadge.className = "fixture-no-bet shadow-no-bet";
-        bestBadge.textContent = "TOP MODEL LEAN · NO BET";
+        bestBadge.textContent = "PICK OF THE DAY · NO BET";
         bestHeading.append(bestTitle, bestBadge);
         const bestTeams = document.createElement("h2");
         bestTeams.textContent = `${leader.match.home_team} vs ${leader.match.away_team}`;
