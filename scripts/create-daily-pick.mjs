@@ -74,7 +74,7 @@ async function main() {
   for (const row of rows) {
     if (!["home", "draw", "away"].includes(row.selection) ||
       !Number.isFinite(row.probability) || row.probability < 0 || row.probability > 1) continue;
-    const key = row.fixture_id;
+    const key = `${row.fixture_id}|${row.model_name}|${row.model_version}`;
     if (!groups.has(key)) groups.set(key, { rows: [], fixture: row });
     groups.get(key).rows.push(row);
   }
