@@ -93,14 +93,16 @@ async function main() {
   const importedCompetitions = [];
   for (const competition of COMPETITIONS) {
     const seasonsWithResults = seasonCounts.filter((item) => item.competition_code === competition.code && item.completed_matches > 0).length;
-    if (seasonsWithResults < 3) {
-      skippedCompetitions.push({ ...competition, reason: `Only ${seasonsWithResults} seasons with results; at least 3 are required.` });
+    const minimumSeasons = IMPORT_MODE === "full" ? 3 : 2;
+    if (seasonsWithResults < minimumSeasons) {
+      skippedCompetitions.push({ ...competition, reason: `Only ${seasonsWithResults} seasons with results; at least ${minimumSeasons} are required for ${IMPORT_MODE} imports.` });
       continue;
     }
     importedCompetitions.push(competition);
   }
-  if (rows.length < 5000 || importedCompetitions.length < 6) {
-    throw new Error(`Only ${rows.length} completed football results were prepared across ${importedCompetitions.length} eligible competitions; refusing an unexpectedly small multi-league import.`);
+  const minimumRows = IMPORT_MODE === "full" ? 5000 : 3000;
+  if (rows.length < minimumRows || importedCompetitions.length < 6) {
+    throw new Error(`Only ${rows.length} completed football results were prepared across ${importedCompetitions.length} eligible competitions; expected at least ${minimumRows} results across 6 eligible competitions for ${IMPORT_MODE} mode.`);
   }
 
   const columns = [
