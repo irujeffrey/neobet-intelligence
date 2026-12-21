@@ -2,6 +2,9 @@ name: Create NeoBet Picks of the Day
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync NeoBet sports data"]
+    types: [completed]
   schedule:
     - cron: "35 4 * * *"
 
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   create:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: Snapshot one qualifying daily pick
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,6 +30,26 @@ jobs:
         with:
           node-version: 22
 
+      - name: Apply remote D1 migrations
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply neobet-intelligence-db --remote
+
+      - name: Generate current football shadow forecasts
+        run: node scripts/generate-football-shadow-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+
+      - name: Insert unpublished football forecasts into remote D1
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-football-shadow-predictions.sql
       - name: Create immutable daily pick or NO PICK record
         run: node scripts/create-daily-pick.mjs
         env:
