@@ -23,3 +23,14 @@ CREATE TABLE IF NOT EXISTS daily_picks (
   )
 );
 CREATE INDEX IF NOT EXISTS idx_daily_picks_fixture ON daily_picks(fixture_id);
+
+CREATE TRIGGER IF NOT EXISTS daily_picks_are_immutable
+BEFORE UPDATE ON daily_picks
+BEGIN
+  SELECT RAISE(ABORT, 'Daily Picks of the Day are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS daily_picks_cannot_be_deleted
+BEFORE DELETE ON daily_picks
+BEGIN
+  SELECT RAISE(ABORT, 'Daily Picks of the Day cannot be deleted');
+END;
