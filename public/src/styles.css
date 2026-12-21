@@ -41,3 +41,24 @@
 .kairo-pick-selection{font:700 13px "DM Sans",sans-serif;margin:0;color:#f1f5f9}
 .kairo-pick-time{font:9px "DM Mono",monospace;color:#9aaaba}
 .kairo-picks-of-day>.panel-footnote{line-height:1.7}
+
+
+/* Separate Picks of the Day feature */
+.pod-home-panel{margin:20px 0 18px}
+.pod-record{display:flex;flex-direction:column;gap:9px}
+.pod-record-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pod-record h3{font:700 18px Manrope,sans-serif;margin:3px 0 0;color:#eaf0f7}
+.pod-record .panel-footnote{margin:0}
+.pod-probability{font:700 22px Manrope,sans-serif;color:#dceaf6}
+.pod-result{display:inline-flex;align-items:center;border:1px solid #34475a;border-radius:20px;padding:5px 10px;font:600 9px "DM Mono",monospace;letter-spacing:.7px;color:#b7c6d5}
+.pod-result-won{border-color:#287b59;color:#75d9a8;background:#15382d}
+.pod-result-lost{border-color:#85494a;color:#f09a9a;background:#3b2026}
+.pod-result-none{border-color:#566273;color:#c0cad5;background:#202c3a}
+.pod-result-pending{border-color:#52647a;color:#9bcfff;background:#142b40}
+.pod-score{font:600 13px "DM Mono",monospace;color:#eaf0f7;margin:0}
+.pod-archive{display:grid;gap:12px;margin-top:20px}
+.pod-archive h2{font:700 19px Manrope,sans-serif;margin:0 0 3px}
+.pod-record-compact{padding:0;border:0;background:transparent;box-shadow:none}
+.pod-record-compact h3{font-size:16px}
+.pod-record-compact .pod-probability{font-size:18px}
+@media(max-width:620px){.pod-record-top{align-items:flex-start}.pod-home-panel{padding:16px}}

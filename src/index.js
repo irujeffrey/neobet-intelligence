@@ -52,6 +52,51 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/picks-of-the-day") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const requestedDate = url.searchParams.get("date");
+    if (requestedDate && !isIsoDate(requestedDate)) {
+      return json({ error: "date must be a valid YYYY-MM-DD date" }, 400);
+    }
+    try {
+      const conditions = requestedDate ? "dp.pick_date = ?" :
+        "dp.pick_date >= date('now', '+1 hour', '-6 days') AND dp.pick_date <= date('now', '+1 hour')";
+      const statement = `
+        SELECT dp.pick_date, dp.sport, dp.market, dp.fixture_id, dp.selection,
+          dp.selection_label, dp.probability, dp.margin, dp.competition,
+          dp.home_team, dp.away_team, dp.scheduled_at, dp.model_name,
+          dp.model_version, dp.status AS snapshot_status, dp.created_at,
+          f.status AS fixture_status, f.home_score, f.away_score,
+          CASE
+            WHEN dp.status = 'no_pick' THEN 'NO PICK'
+            WHEN f.status = 'finished' AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL
+              THEN CASE
+                WHEN (dp.selection = 'home' AND f.home_score > f.away_score)
+                  OR (dp.selection = 'away' AND f.away_score > f.home_score)
+                  OR (dp.selection = 'draw' AND f.home_score = f.away_score)
+                THEN 'WON' ELSE 'LOST' END
+            ELSE 'PENDING'
+          END AS result_status
+        FROM daily_picks AS dp
+        LEFT JOIN fixtures AS f ON f.id = dp.fixture_id
+        WHERE ${conditions}
+        ORDER BY dp.pick_date DESC
+        LIMIT ${requestedDate ? 1 : 31}
+      `;
+      const result = requestedDate
+        ? await env.DB.prepare(statement).bind(requestedDate).all()
+        : await env.DB.prepare(statement).all();
+      return json({
+        time_zone: "Africa/Lagos",
+        records: result.results || [],
+        immutable_daily_snapshots: true,
+        publication_status: "Experimental model leans only. Every selection remains NO BET until independent calibration and approval.",
+      });
+    } catch {
+      return json({ error: "Picks of the Day are temporarily unavailable" }, 503);
+    }
+  }
+
   if (url.pathname === "/api/predictions") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
 
