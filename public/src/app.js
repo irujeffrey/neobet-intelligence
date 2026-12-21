@@ -45,7 +45,7 @@
     }).join("") + '<div class="certainty-item"><span class="certainty-swatch no-bet-swatch"></span><div><strong>NO BET</strong><small>Insufficient data</small></div></div>';
   }
 
-  const pageNames = { home: "Overview", football: "Football centre", kairo: "KAIRO forecasts", basketball: "Basketball centre", picks: "Best picks", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "System status" };
+  const pageNames = { home: "Overview", football: "Football centre", kairo: "KAIRO forecasts", basketball: "Basketball centre", picks: "Best picks", "picks-of-the-day": "Picks of the Day", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "System status" };
   function refreshOverviewClock() {
     const now = new Date();
     const dateText = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now).toUpperCase();
@@ -66,6 +66,7 @@
     kairo: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> INDEPENDENT MODEL</div><h1>KAIRO<span class="title-period">.</span></h1><p class="subhead">Independent football forecasts, published openly with a transparent record.</p></div><div class="shadow-page-actions"><span class="page-status">PUBLIC EXPERIMENTAL MODEL</span><button class="button button-quiet" type="button" data-refresh-kairo>↻ Refresh forecasts</button></div></div><section class="page-panel shadow-disclosure"><div class="shadow-league-heading"><strong>KAIRO Hybrid · Football 1X2</strong><span class="fixture-no-bet shadow-no-bet">EXPERIMENTAL · NO BET</span></div><p>KAIRO is available to all visitors. Its probabilities are experimental estimates from an independent Dixon–Coles Poisson and Elo blend. The model has not completed calibration or enough prospective paired testing to establish predictive performance. Every displayed forecast is for information and research only, not a betting recommendation.</p><p class="panel-footnote">Fixtures are shown with source quality and update context. A forecast is withheld when the probability set is incomplete, the fixture data is not rated good, or the source is stale.</p></section><div id="kairo-board-content" aria-live="polite"><p class="fixture-message">Loading public KAIRO forecasts…</p></div>` ,
     basketball: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> SPORT CENTRE</div><h1>Basketball<span class="title-period">.</span></h1><p class="subhead">NBA and WNBA analysis, subject to provider public-display permissions, with a separate experimental NBA model board.</p></div><span class="page-status">● PUBLIC FEED · LICENSE GATED</span></div><section class="page-panel fixtures-panel"><div class="fixture-toolbar"><div><div class="eyebrow small-eyebrow">MATCH SCHEDULE</div><h2>Upcoming fixtures</h2></div><button class="button button-quiet" type="button" data-refresh-basketball>↻ Refresh</button></div><div class="sports-fixture-list" id="basketball-fixture-list" aria-live="polite"><p class="fixture-message">Loading upcoming basketball fixtures…</p></div></section><section class="page-panel shadow-disclosure"><div class="shadow-league-heading"><strong>Today’s experimental NBA picks</strong><span class="fixture-no-bet shadow-no-bet">NO BET · EXPERIMENTAL</span></div><p>Eligible games show the leading score-history estimate and exact probability. The model is uncalibrated, betting value is not assessed, and every game remains grey NO BET. Estimates are hidden if source licensing, fixture quality, freshness, or timing checks fail.</p><button class="button button-quiet" type="button" data-refresh-basketball-experiment>↻ Refresh NBA experiment</button><div id="basketball-shadow-content" aria-live="polite"><p class="fixture-message">Loading today’s NBA experimental estimates…</p></div></section><section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">CERTAINTY GUIDE</div><h2>Same calibrated scale for every market</h2></div></div><div class="certainty-legend page-legend"></div><p class="panel-footnote">Experimental NBA probabilities do not receive certainty colours until calibration and publication checks pass. A grey NO BET status applies when those checks fail.</p></section>`,
     picks: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> DAILY FOOTBALL BOARD</div><h1>Best picks<span class="title-period">.</span></h1><p class="subhead">Today’s football forecasts appear below as unverified model outputs and remain NO BET.</p></div><div class="shadow-page-actions"><span class="page-status shadow-status">FORECASTS · UNVERIFIED · NO BET</span><button class="button button-quiet" type="button" data-refresh-shadow>↻ Refresh today</button></div></div>${emptyNotice("UNVERIFIED FORECASTS", "Current model forecasts are shown below.", "These are live model forecasts, not verified betting recommendations. Current-season forward testing is incomplete, so every selection remains NO BET. Odds and betting value are not assessed.")}<section class="page-panel shadow-disclosure"><strong>Daily football model forecasts · unverified</strong><p>Today’s leading 1X2 estimates across eligible football competitions appear below. Every card keeps its unverified and NO BET labels. NBA estimates remain hidden until the provider’s public-display terms allow sharing.</p><div class="experimental-board-link"><span>NBA EXPERIMENTAL BOARD</span><button class="button button-quiet" type="button" data-goto="basketball">Open Basketball page →</button></div></section><div id="shadow-lab-content" aria-live="polite"><p class="fixture-message">Loading today’s football forecasts…</p></div><section class="page-panel"><div class="eyebrow small-eyebrow">APPROVAL GATES</div><div class="principle-grid"><div><b>01</b><strong>Calibration</strong><small>Chronological held-out performance must support published probabilities.</small></div><div><b>02</b><strong>Data reliability</strong><small>Fixture data must be good quality and updated within seven days.</small></div><div><b>03</b><strong>Betting value</strong><small>Value remains separate; model forecasts do not assess odds.</small></div></div></section>`,
+    "picks-of-the-day": `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> IMMUTABLE DAILY RECORD</div><h1>Picks of the Day<span class="title-period">.</span></h1><p class="subhead">One recorded selection per Nigeria calendar day, with previous results retained.</p></div><span class="page-status shadow-status">EXPERIMENTAL · NO BET</span></div><section class="page-panel shadow-disclosure"><strong>How the daily pick works</strong><p>One strongest qualifying football 1X2 estimate is snapshotted for the day. If no selection passes the quality thresholds, the record is NO PICK. The selection is never replaced after publication. Final scores determine WON or LOST; pending or unverified results remain pending.</p><p class="panel-footnote">Current model forecasts are experimental and uncalibrated. This page does not publish approved betting recommendations. Basketball estimates remain excluded while public-display permission is disabled.</p></section><div id="pod-page-content" aria-live="polite"><p class="fixture-message">Loading daily pick archive…</p></div>`,
     performance: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> TRACK RECORD</div><h1>Performance<span class="title-period">.</span></h1><p class="subhead">A transparent record of published predictions and settled outcomes.</p></div></div><section class="stats-grid page-stats"><article class="stat-card"><div class="stat-heading">SETTLED PREDICTIONS</div><div class="stat-value">—</div><div class="stat-foot muted">No settled records</div></article><article class="stat-card"><div class="stat-heading">ACCURACY</div><div class="stat-value">—<small>%</small></div><div class="stat-foot muted">Not yet available</div></article><article class="stat-card"><div class="stat-heading">BRIER SCORE</div><div class="stat-value">—</div><div class="stat-foot muted">Requires settled outcomes</div></article><article class="stat-card"><div class="stat-heading">LOG LOSS</div><div class="stat-value">—</div><div class="stat-foot muted">Requires settled outcomes</div></article></section>${emptyNotice("NO SETTLED RESULTS", "The record begins when predictions are published.", "Performance will be calculated from the permanent prediction audit. No historical results or ROI are fabricated.")}`,
     "model-lab": `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> DAILY FOOTBALL BOARD</div><h1>Football forecasts<span class="title-period">.</span></h1><p class="subhead">Today’s model forecasts across eligible competitions in the football feed.</p></div><div class="shadow-page-actions"><span class="page-status shadow-status">FORECASTS · UNVERIFIED · NO BET</span><button class="button button-quiet" type="button" data-refresh-shadow>↻ Refresh today</button></div></div><section class="page-panel shadow-disclosure"><strong>Model estimates · unverified and not betting recommendations</strong><p>Only matches scheduled for today are listed. For eligible matches, the leading model outcome and exact probability are shown as the model forecast. Every match remains a grey NO BET because the models are unverified and betting value is not assessed. Estimates are hidden when fixture data quality is not good, source data is missing or older than seven days, or a league model is unavailable. Probabilities are not guarantees.</p></section><div id="shadow-lab-content" aria-live="polite"><p class="fixture-message">Loading today’s football forecasts…</p></div>`,
     audit: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> PERMANENT RECORD</div><h1>Prediction audit<span class="title-period">.</span></h1><p class="subhead">Original timestamps, model versions, and settlement outcomes.</p></div></div>${emptyNotice("AUDIT VIEW PENDING", "Every published prediction will leave a trace.", "The database schema is ready. The audit interface will be connected when calibrated predictions and settlements are implemented.")}<section class="page-panel"><div class="eyebrow small-eyebrow">RECORDED FOR EACH PICK</div><div class="principle-grid"><div><b>01</b><strong>Original prediction</strong><small>Sport, market, probability, model version, and published time.</small></div><div><b>02</b><strong>Settlement</strong><small>Win, loss, push, or void against the verified result.</small></div><div><b>03</b><strong>Evaluation</strong><small>Accuracy and probability scoring by sport and market.</small></div></div></section>`,
@@ -95,6 +96,7 @@
     if (page === "kairo") loadKairoBoard(content);
     if (page === "basketball") { loadSportFixtures(content, "basketball"); loadBasketballExperiment(content); }
     if (page === "model-lab" || page === "picks") loadShadowLab(content);
+    if (page === "picks-of-the-day") loadPicksOfTheDayPage(content);
     if (page === "performance") loadPerformance(content);
     if (page === "audit") loadAudit(content);
     if (page === "admin") loadAdmin(content);
@@ -102,7 +104,7 @@
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
     document.querySelector(".sidebar").classList.remove("menu-open");
-    if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); }
+    if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); loadPicksOfTheDayHome(); }
     window.location.hash = page === "home" ? "home" : page;
   }
 
@@ -931,6 +933,116 @@
       }
       content.replaceChildren(heading, panel);
     } catch { content.replaceChildren(heading, pagePanel("Audit unavailable", "The audit service could not be reached. No records are being fabricated.")); }
+  }
+
+  function formatPodDate(value) {
+    const date = new Date(`${value}T12:00:00+01:00`);
+    return new Intl.DateTimeFormat("en-NG", {
+      weekday: "long", year: "numeric", month: "long", day: "numeric",
+      timeZone: "Africa/Lagos",
+    }).format(date);
+  }
+
+  function podStatusClass(status) {
+    return status === "WON" ? "pod-result-won" :
+      status === "LOST" ? "pod-result-lost" :
+        status === "NO PICK" ? "pod-result-none" : "pod-result-pending";
+  }
+
+  function makePodRecord(record, compact = false) {
+    const card = document.createElement("article");
+    card.className = compact ? "pod-record pod-record-compact" : "page-panel pod-record";
+    const top = document.createElement("div");
+    top.className = "pod-record-top";
+    const day = document.createElement("span");
+    day.className = "eyebrow small-eyebrow";
+    day.textContent = formatPodDate(record.pick_date);
+    const result = document.createElement("span");
+    result.className = `pod-result ${podStatusClass(record.result_status)}`;
+    result.textContent = record.result_status;
+    top.append(day, result);
+    card.append(top);
+    if (record.snapshot_status === "no_pick") {
+      const title = document.createElement("h3");
+      title.textContent = "NO PICK";
+      const message = document.createElement("p");
+      message.className = "panel-footnote";
+      message.textContent = "No fixture met the daily selection standards. No pick was forced.";
+      card.append(title, message);
+    } else {
+      const title = document.createElement("h3");
+      title.textContent = `${record.home_team} vs ${record.away_team}`;
+      const detail = document.createElement("p");
+      detail.className = "panel-footnote";
+      detail.textContent = `${record.competition || "Football"} · ${record.market} · ${record.selection_label}`;
+      const probability = document.createElement("strong");
+      probability.className = "pod-probability";
+      probability.textContent = Number.isFinite(record.probability)
+        ? `${(record.probability * 100).toFixed(1)}% model estimate` : "Probability unavailable";
+      const kickoff = document.createElement("p");
+      kickoff.className = "panel-footnote";
+      kickoff.textContent = record.scheduled_at
+        ? new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date(record.scheduled_at)) + " · Nigeria time"
+        : "Kick-off unavailable";
+      const disclaimer = document.createElement("p");
+      disclaimer.className = "panel-footnote";
+      disclaimer.textContent = "Experimental and uncalibrated · NO BET";
+      card.append(title, detail, probability, kickoff, disclaimer);
+      if (record.home_score !== null && record.home_score !== undefined &&
+          record.away_score !== null && record.away_score !== undefined) {
+        const score = document.createElement("p");
+        score.className = "pod-score";
+        score.textContent = `Final score: ${record.home_score} – ${record.away_score}`;
+        card.append(score);
+      }
+    }
+    return card;
+  }
+
+  async function fetchPodRecords() {
+    const response = await fetch("/api/picks-of-the-day", { cache: "no-store" });
+    if (!response.ok) throw new Error("Picks of the Day API unavailable");
+    const payload = await response.json();
+    return Array.isArray(payload.records) ? payload.records : [];
+  }
+
+  async function loadPicksOfTheDayHome() {
+    const target = document.getElementById("pod-home-content");
+    if (!target) return;
+    try {
+      const records = await fetchPodRecords();
+      if (!records.length) {
+        target.replaceChildren(pagePanel("Daily record not created yet", "The Picks of the Day snapshot will appear here after the daily selection workflow runs. No pick is being invented."));
+        return;
+      }
+      target.replaceChildren(makePodRecord(records[0], true));
+    } catch {
+      target.replaceChildren(pagePanel("Daily record unavailable", "The Picks of the Day service could not be reached. No selection or result is being inferred."));
+    }
+  }
+
+  async function loadPicksOfTheDayPage(content) {
+    const target = content.querySelector("#pod-page-content");
+    if (!target) return;
+    target.replaceChildren(pagePanel("Loading archive", "Retrieving immutable daily snapshots and verified results…"));
+    try {
+      const records = await fetchPodRecords();
+      if (!records.length) {
+        target.replaceChildren(pagePanel("No daily snapshots yet", "The first record will appear after the scheduled daily workflow runs. If no fixture qualifies, the workflow will save NO PICK."));
+        return;
+      }
+      const heading = pagePanel("Latest daily record", "The newest saved snapshot is shown first and cannot be replaced by later model updates.");
+      heading.append(makePodRecord(records[0]));
+      const archive = document.createElement("section");
+      archive.className = "pod-archive";
+      const title = document.createElement("h2");
+      title.textContent = "Previous days";
+      archive.append(title);
+      records.slice(1).forEach(record => archive.append(makePodRecord(record)));
+      target.replaceChildren(heading, archive);
+    } catch {
+      target.replaceChildren(pagePanel("Archive unavailable", "The daily pick archive could not be reached. Please refresh later."));
+    }
   }
 
   async function loadAdmin(content) {
