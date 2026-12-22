@@ -49,4 +49,5 @@ test("scheduled workflow runs after successful sync and verifies the saved snaps
   assert.match(workflow, /d1 migrations apply neobet-intelligence-db --remote/);
   assert.match(workflow, /generate-football-shadow-predictions\.mjs/);
   assert.match(workflow, /verify-daily-pick\.mjs/);
+  assert.doesNotMatch(workflow, /schedule:/);
 });
