@@ -28,7 +28,10 @@ test("KAIRO generates independently across imported competitions and is persiste
   assert.ok(primary >= 0 && kairo > primary && persist > kairo && verify > persist);
   assert.ok(generator.includes("const competitions = [...new Set(validHistory.map((row) => row.competition_name))].sort();"));
   assert.ok(generator.includes('/^\\d{4}-\\d{2}-\\d{2}$/'));
-  assert.ok(generator.includes('competition.name IN (${competitions.map(sql).join(",")})'));
+  assert.match(generator, /function canonicalCompetition\(name\)/);
+  assert.match(generator, /competition\.name IS NOT NULL/);
+  assert.match(generator, /canonicalCompetition\(row\.competition\) === canonicalCompetition\(competition\)/);
+  assert.doesNotMatch(generator, /if \(!competitionFixtures\.length\) continue/);
   assert.ok(!generator.includes("[...competitions.keys()]"));
   assert.doesNotMatch(generator, /No eligible NeoBet football shadow profiles found/);
 });

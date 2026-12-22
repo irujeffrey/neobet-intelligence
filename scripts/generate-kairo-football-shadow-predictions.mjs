@@ -30,6 +30,12 @@ function competitionSlug(name) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+function canonicalCompetition(name) {
+  return String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ")
+    .trim().replace(/\s+/g, " ");
+}
+
 async function queryD1(statement) {
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(ACCOUNT_ID)}/d1/database/${encodeURIComponent(DATABASE_ID)}/query`;
   const response = await fetch(endpoint, {
@@ -93,7 +99,7 @@ async function main() {
     JOIN competitions AS competition ON competition.id = f.competition_id
     WHERE f.sport = 'football' AND f.status = 'scheduled'
       AND f.scheduled_at >= ${sql(start)} AND f.scheduled_at < ${sql(end)}
-      AND competition.name IN (${competitions.map(sql).join(",")})
+      AND competition.name IS NOT NULL
     ORDER BY f.scheduled_at ASC
     LIMIT 500
   `);
@@ -103,8 +109,8 @@ async function main() {
   let preparedRows = 0;
   for (const competition of competitions) {
     const competitionHistory = validHistory.filter((row) => row.competition_name === competition);
-    const competitionFixtures = fixtures.filter((row) => row.competition === competition);
-    if (!competitionFixtures.length) continue;
+    const competitionFixtures = fixtures.filter((row) =>
+      canonicalCompetition(row.competition) === canonicalCompetition(competition));
     const slug = competitionSlug(competition);
     const modelVersionId = `kairo-football-${slug}-challenger-${KAIRO_MODEL_VERSION.replaceAll(".", "-")}`;
     const competitionModelName = `${MODEL_NAME}-${slug}`;
