@@ -13,12 +13,40 @@ function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.d
 function recurrent(f) { let state = 0; for (const value of [f.formDiff, f.goalDiff / 3, f.attackDiff / 2, f.defenseDiff / 2]) state = Math.tanh(0.65 * state + 0.35 * value); return score(f, state + 0.25, f.drawRate - Math.abs(state) * 0.2, -state); }
 function attention(f) { const values = [f.formDiff, f.goalDiff / 2, f.attackDiff, f.defenseDiff]; const weights = values.map((v) => Math.exp(v)); const sum = weights.reduce((a, b) => a + b, 0); const context = values.reduce((s, v, i) => s + v * weights[i], 0) / sum; return score(f, context + 0.2, f.drawRate, -context); }
 function bivariate(f) { const result = poisson1x2(Math.max(0.2, base(f).home), Math.max(0.2, base(f).away)); const correlation = Math.min(0.08, Math.max(-0.08, f.drawRate - 1 / 3)); return normalize([result.probabilities.home * (1 - correlation), result.probabilities.draw * (1 + correlation), result.probabilities.away * (1 - correlation)]); }
-function ensemble(f, rows) { const candidates = [boosted(f), leafwise(f), ordered(f), forest(f), bayesian(f), convolution(f), recurrent(f), attention(f), bivariate(f)]; const weights = candidates.map((p, index) => 1 / (1 + Math.abs(p.home - (index % 3 === 0 ? 0.5 : 0.33)))); const total = weights.reduce((a, b) => a + b, 0); return normalize([0, 1, 2].map((i) => candidates.reduce((sum, p, index) => sum + p[["home", "draw", "away"][i]] * weights[index], 0) / total)); }
+const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
+const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
+
+// Learn weights from walk-forward predictions made strictly before each validation match.
+// This deliberately uses raw completed scores only; it never reads prediction rows.
+function oosWeights(rows, targetDate) {
+  const orderedRows = rows.filter((row) => String(row.match_date).slice(0, 10) < targetDate).sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const losses = Array.from({ length: baseImplementations.length }, () => []);
+  for (let index = 3; index < orderedRows.length; index += 1) {
+    const validation = orderedRows[index];
+    const prior = orderedRows.slice(0, index);
+    const validationFeatures = features(prior, validation.home_team, validation.away_team, String(validation.match_date).slice(0, 10));
+    if (!validationFeatures.sample) continue;
+    const actual = actualOutcome(validation);
+    for (let modelIndex = 0; modelIndex < baseImplementations.length; modelIndex += 1) {
+      const probabilities = baseImplementations[modelIndex](validationFeatures, prior);
+      losses[modelIndex].push((probabilities.home - (actual === "home" ? 1 : 0)) ** 2 + (probabilities.draw - (actual === "draw" ? 1 : 0)) ** 2 + (probabilities.away - (actual === "away" ? 1 : 0)) ** 2);
+    }
+  }
+  const weights = losses.map((values) => values.length ? 1 / (0.001 + values.reduce((sum, value) => sum + value, 0) / values.length) : 1);
+  const total = weights.reduce((sum, value) => sum + value, 0);
+  return weights.map((value) => value / total);
+}
+
+function ensemble(f, rows, targetDate) {
+  const candidates = baseImplementations.map((implementation) => implementation(f, rows));
+  const weights = oosWeights(rows, targetDate);
+  return normalize(["home", "draw", "away"].map((outcome) => candidates.reduce((sum, probabilities, index) => sum + probabilities[outcome] * weights[index], 0)));
+}
 
 export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = implementations[index](f, rows);
+  const probabilities = index === 9 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? poisson1x2(base(f).home, base(f).away).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }

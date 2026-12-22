@@ -46,3 +46,10 @@ test("model labs use only results before the target date", () => {
   const result = predictNeoBet(NEOBET_MODELS[0], [...rows, ...future], "A", "B", "2024-02-10");
   assert.equal(result.sample_size, rows.length);
 });
+
+test("NeoBet out-of-sample ensemble ignores results on or after the target date", () => {
+  const ensemble = NEOBET_MODELS.find((model) => model.name === "neobet-oos-probability-ensemble");
+  const before = predictNeoBet(ensemble, rows, "A", "B", "2024-02-10");
+  const withFuture = predictNeoBet(ensemble, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
+  assert.deepEqual(withFuture.probabilities, before.probabilities);
+});
