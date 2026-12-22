@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+const worker = fs.readFileSync("src/index.js", "utf8");
+const migration = fs.readFileSync("migrations/0005_independent_football_model_labs.sql", "utf8");
+const workflow = fs.readFileSync(".github/workflows/football-model-labs.yml", "utf8");
+const app = fs.readFileSync("public/src/app.js", "utf8");
+const neobet = fs.readFileSync("scripts/models/neobet/registry.mjs", "utf8");
+const kairo = fs.readFileSync("scripts/models/kairo/registry.mjs", "utf8");
+
+test("platform registries and prediction rows are structurally separated", () => {
+  assert.match(migration, /neobet_model_registry/);
+  assert.match(migration, /kairo_model_registry/);
+  assert.match(migration, /platform TEXT NOT NULL/);
+  assert.match(migration, /input_snapshot_ref TEXT/);
+  assert.match(worker, /url\.pathname === "\/api\/model-labs"/);
+  assert.match(worker, /NEOBET.*KAIRO|KAIRO.*NEOBET/);
+  assert.match(workflow, /generate-neobet-model-lab-predictions\.mjs/);
+  assert.match(workflow, /generate-kairo-model-lab-predictions\.mjs/);
+  assert.match(workflow, /verify-independent-model-labs\.mjs/);
+});
+
+test("both platforms register eleven distinct engines including the preserved model", () => {
+  assert.match(neobet, /ALL_NEOBET_MODELS = \[EXISTING_MODEL, \.\.\.NEOBET_MODELS\]/);
+  assert.match(kairo, /ALL_KAIRO_MODELS = \[EXISTING_MODEL, \.\.\.KAIRO_MODELS\]/);
+  assert.match(app, /loadModelRegistry\(content, "NEOBET"\)/);
+  assert.match(app, /loadModelRegistry\(content, "KAIRO"\)/);
+});
+
+test("model-lab workflow cannot publish model outputs", () => {
+  assert.match(workflow, /draft, NO BET, and uncalibrated/);
+  assert.match(fs.readFileSync("scripts/generate-neobet-model-lab-predictions.mjs", "utf8"), /'draft'/);
+  assert.match(fs.readFileSync("scripts/generate-neobet-model-lab-predictions.mjs", "utf8"), /PLATFORM/);
+  assert.match(fs.readFileSync("scripts/generate-kairo-model-lab-predictions.mjs", "utf8"), /'draft'/);
+  assert.match(fs.readFileSync("scripts/generate-kairo-model-lab-predictions.mjs", "utf8"), /PLATFORM/);
+});

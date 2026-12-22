@@ -1,0 +1,22 @@
+import { features, normalize, poisson1x2, eloRatings, outcome } from "../football-features.mjs";
+import { KAIRO_MODELS } from "./registry.mjs";
+
+const soft = (home, draw, away) => normalize([Math.exp(home), Math.exp(draw), Math.exp(away)]);
+function bayesian(f) { const h = (f.home.wins + 1) / (f.home.matches + 3); const a = (f.away.wins + 1) / (f.away.matches + 3); return soft(1.4 * (h - a) + 0.2, 1.1 * f.drawRate, 1.4 * (a - h)); }
+function markov(rows, f) { const prior = rows.filter((r) => r.home_team === f.homeTeam || r.away_team === f.homeTeam).slice(-12); const transitions = { home: 1, draw: 1, away: 1 }; prior.forEach((r) => { transitions[outcome(Number(r.home_goals), Number(r.away_goals))] += 1; }); const total = Object.values(transitions).reduce((a, b) => a + b, 0); return { home: transitions.home / total, draw: transitions.draw / total, away: transitions.away / total }; }
+function gp(f) { const distance = Math.abs(f.goalDiff) + Math.abs(f.formDiff) * 2; const similarity = Math.exp(-distance * distance / 2); return soft(similarity + 0.15, f.drawRate + (1 - similarity) * 0.2, 1 - similarity + 0.15); }
+function negbin(f) { const overdispersion = 1 + Math.min(0.6, (f.home.scored + f.away.scored) / 10); return poisson1x2(Math.max(0.25, f.homeGoals + f.home.scored * overdispersion * 0.2), Math.max(0.2, f.awayGoals + f.away.scored * overdispersion * 0.15)).probabilities; }
+function skellam(f) { const diff = (f.home.scored - f.away.conceded) - (f.away.scored - f.home.conceded) + 0.2; return soft(diff * 0.9, f.drawRate - Math.abs(diff) * 0.12, -diff * 0.9); }
+function hmm(rows, f) { const recent = rows.slice(-20); const high = recent.filter((r) => Number(r.home_goals) + Number(r.away_goals) >= 3).length / Math.max(1, recent.length); const regime = high > 0.5 ? 1.2 : 0.8; return poisson1x2(Math.max(0.2, f.homeGoals * regime + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * regime - f.goalDiff * 0.1)).probabilities; }
+function graph(rows, f) { const ratings = eloRatings(rows); const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400; return soft(edge + 0.35, f.drawRate, -edge); }
+function temporal(f) { const gate = 1 / (1 + Math.exp(-3 * f.sample / (f.sample + 50))); const fused = gate * f.formDiff + (1 - gate) * f.goalDiff / 3; return soft(fused + 0.25, f.drawRate, -fused); }
+function survival(f) { const homeHazard = Math.max(0.1, f.home.scored + 0.25) / Math.max(0.2, f.away.conceded); const awayHazard = Math.max(0.1, f.away.scored) / Math.max(0.2, f.home.conceded + 0.25); return normalize([homeHazard, 1 / (1 + homeHazard + awayHazard), awayHazard]); }
+function regime(f) { const volatility = Math.min(1, Math.abs(f.attackDiff) / 2 + Math.abs(f.goalDiff) / 3); const low = poisson1x2(1.05, 0.95).probabilities; const high = poisson1x2(1.8 + f.goalDiff * 0.1, 1.4 - f.goalDiff * 0.1).probabilities; return normalize([low.home * (1 - volatility) + high.home * volatility, low.draw * (1 - volatility) + high.draw * volatility, low.away * (1 - volatility) + high.away * volatility]); }
+
+export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
+  const f = features(rows, homeTeam, awayTeam, targetDate);
+  const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
+  const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
+  const probabilities = index === 1 || index === 5 || index === 6 ? implementations[index](rows, f) : implementations[index](f);
+  return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? poisson1x2(f.homeGoals, f.awayGoals).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+}

@@ -146,6 +146,22 @@ async function api(request, env, url) {
     return json(health, health.overall_status === "UNAVAILABLE" ? 503 : 200);
   }
 
+  if (url.pathname === "/api/model-labs") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const requested = url.searchParams.get("platform");
+    if (requested && !["NEOBET", "KAIRO"].includes(requested)) return json({ error: "platform must be NEOBET or KAIRO" }, 400);
+    try {
+      const platforms = requested ? [requested] : ["NEOBET", "KAIRO"];
+      const result = {};
+      for (const platform of platforms) {
+        const table = platform === "NEOBET" ? "neobet_model_registry" : "kairo_model_registry";
+        const rows = await env.DB.prepare(`SELECT id, model_name, version, family, requirements, status, created_at FROM ${table} ORDER BY id`).all();
+        result[platform] = rows.results || [];
+      }
+      return json({ generated_at: new Date().toISOString(), publication_status: "research registry only; all models remain draft, NO BET, and uncalibrated", registries: result });
+    } catch { return json({ error: "Independent model registries are not available until migration 0005 is applied" }, 503); }
+  }
+
   if (url.pathname === "/api/picks-of-the-day") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
     const requestedDate = url.searchParams.get("date");

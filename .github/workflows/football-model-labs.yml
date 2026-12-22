@@ -1,0 +1,96 @@
+name: Run independent NeoBet and KAIRO football model labs
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Import NeoBet football history"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neobet-kairo-independent-model-labs
+  cancel-in-progress: false
+
+jobs:
+  model-labs:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply independent model-lab migration
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply neobet-intelligence-db --remote
+      - name: Generate NeoBet model-lab shadow rows
+        run: node scripts/generate-neobet-model-lab-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Persist NeoBet model-lab rows
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-model-lab.sql
+      - name: Generate KAIRO model-lab shadow rows
+        run: node scripts/generate-kairo-model-lab-predictions.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Persist KAIRO model-lab rows
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/kairo-model-lab.sql
+      - name: Verify isolated registries and safeguards
+        run: node scripts/verify-independent-model-labs.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Evaluate NeoBet independently
+        run: node scripts/evaluate-neobet-model-lab.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Upload NeoBet evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: neobet-independent-model-lab-evaluation-${{ github.run_id }}
+          path: ${{ runner.temp }}/neobet-model-lab-evaluation.json
+          if-no-files-found: error
+      - name: Evaluate KAIRO independently
+        run: node scripts/evaluate-kairo-model-lab.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Upload KAIRO evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairo-independent-model-lab-evaluation-${{ github.run_id }}
+          path: ${{ runner.temp }}/kairo-model-lab-evaluation.json
+          if-no-files-found: error
+      - name: Summarize independent model-lab outcome
+        if: always()
+        run: |
+          echo "## Independent model-lab outcome" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Job status: `${{ job.status }}`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- NeoBet and KAIRO registries, generators, prediction rows, and evaluators are separate." >> "$GITHUB_STEP_SUMMARY"
+          echo "- No model is promoted; every generated row must remain draft, NO BET, and uncalibrated." >> "$GITHUB_STEP_SUMMARY"

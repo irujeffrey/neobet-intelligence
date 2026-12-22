@@ -59,13 +59,14 @@ function insertPrediction(row) {
     id, fixture_id, model_version_id, sport, market, selection, decision, probability,
     calibrated, model_confidence, model_uncertainty, data_quality, value_estimate,
     odds_required, odds_snapshot_id, no_bet_reason, explanation, model_name,
-    model_version, status, published_at
+    model_version, status, published_at, platform, input_snapshot_ref
   ) VALUES (
     ${sql(id)}, ${sql(row.fixture_id)}, ${sql(row.model_version_id)}, 'football', '1X2',
     ${sql(row.selection)}, 'no_bet', ${row.probability.toFixed(10)}, 0, NULL, NULL,
     ${sql(row.data_quality)}, NULL, 0, NULL,
     'KAIRO is an uncalibrated research challenger; public selection is prohibited.',
-    ${sql(row.explanation)}, ${sql(row.model_name)}, ${sql(KAIRO_MODEL_VERSION)}, 'draft', NULL
+    ${sql(row.explanation)}, ${sql(row.model_name)}, ${sql(KAIRO_MODEL_VERSION)}, 'draft', NULL, 'KAIRO',
+    ${sql(`openfootball:${row.competition}:${row.scheduled_at.slice(0, 10)}:completed-before-cutoff`)}
   );`;
 }
 

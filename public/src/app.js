@@ -105,6 +105,8 @@
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
     document.querySelector(".sidebar").classList.remove("menu-open");
     if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); loadPicksOfTheDayHome(); }
+    if (page === "model-lab") loadModelRegistry(content, "NEOBET");
+    if (page === "kairo") loadModelRegistry(content, "KAIRO");
     window.location.hash = page === "home" ? "home" : page;
   }
 
@@ -197,6 +199,27 @@
     content.querySelectorAll("[data-goto]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.goto)));
     content.querySelectorAll(".view-all").forEach((link) => link.addEventListener("click", (event) => { event.preventDefault(); showPage(link.getAttribute("href").slice(1)); }));
     if (page === "home") { refreshProviderStatus(); loadOverviewLineup(); }
+    if (page === "model-lab") loadModelRegistry(content, "NEOBET");
+    if (page === "kairo") loadModelRegistry(content, "KAIRO");
+  }
+
+  async function loadModelRegistry(content, platform) {
+    const section = document.createElement("section");
+    section.className = "page-panel model-registry-panel";
+    const heading = document.createElement("h2"); heading.textContent = `${platform} model registry`;
+    const note = document.createElement("p"); note.className = "panel-copy"; note.textContent = "Loading independent experimental model identities…";
+    section.append(heading, note);
+    const anchor = content.querySelector(platform === "NEOBET" ? "#shadow-lab-content" : "#kairo-board-content");
+    if (anchor) anchor.before(section); else content.append(section);
+    try {
+      const response = await fetch(`/api/model-labs?platform=${platform}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Registry unavailable");
+      const rows = (await response.json()).registries?.[platform] || [];
+      note.textContent = `${rows.length} independent ${platform} engines. All remain experimental, draft, uncalibrated, and NO BET.`;
+      const list = document.createElement("div"); list.className = "sports-fixture-list";
+      rows.forEach((row) => { const card = document.createElement("article"); card.className = "fixture-card"; const title = document.createElement("strong"); title.textContent = `${row.model_name} · v${row.version}`; const detail = document.createElement("small"); detail.textContent = `${row.family} · inputs: ${row.requirements} · ${row.status} · NO BET`; card.append(title, detail); list.append(card); });
+      section.append(list);
+    } catch { note.textContent = "The independent model registry is unavailable until its database migration is applied. Existing forecast safeguards remain unchanged."; }
   }
 
   async function loadKairoBoard(content) {
