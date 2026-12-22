@@ -870,24 +870,38 @@
   }
 
   async function loadAudit(content) {
-    const heading = pageHeading("PERMANENT RECORD", "Prediction audit", "Original timestamps, model versions, and settlement outcomes.");
-    content.replaceChildren(heading, pagePanel("Loading audit history", "Reading the immutable prediction event record…"));
+    const heading = pageHeading("PERMANENT RECORD", "Prediction history", "Immutable prediction records, daily NO PICK snapshots, and verified settlements.");
+    content.replaceChildren(heading, pagePanel("Loading prediction history", "Reading original probabilities, model versions, fixture results, and daily records…"));
     try {
-      const response = await fetch("/api/audit", { cache: "no-store" });
-      if (!response.ok) throw new Error("Audit unavailable");
-      const events = (await response.json()).events || [];
-      const panel = pagePanel("Audit events", events.length ? "Every listed event came from the prediction audit trail." : "No audit events have been recorded yet. Draft shadow forecasts are not treated as published predictions.");
-      if (events.length) {
-        const list = document.createElement("div"); list.className = "sports-fixture-list";
-        events.slice(0, 100).forEach((event) => {
+      const response = await fetch("/api/prediction-history", { cache: "no-store" });
+      if (!response.ok) throw new Error("History unavailable");
+      const result = await response.json();
+      const records = result.records || [];
+      const daily = result.daily_records || [];
+      const panel = pagePanel("Prediction history", records.length || daily.length ? "Original records are retained. Pending, draft, NO PICK, and verified outcomes are not conflated." : "No prediction history is recorded yet. Draft forecasts and daily NO PICK snapshots will appear here when present.");
+      const note = document.createElement("p"); note.className = "panel-footnote";
+      note.textContent = result.settlement_policy || "Only verified final scores may settle a prediction."; panel.append(note);
+      if (daily.length) {
+        const dailyTitle = document.createElement("h3"); dailyTitle.textContent = "Daily snapshots"; panel.append(dailyTitle);
+        daily.slice(0, 30).forEach((record) => {
           const row = document.createElement("article"); row.className = "fixture-card";
-          const title = document.createElement("strong"); title.textContent = `${event.event_type} · ${event.home_team || "Home"} vs ${event.away_team || "Away"}`;
-          const detail = document.createElement("small"); detail.textContent = `${event.sport} · ${event.model_name || "Model unavailable"} · ${event.event_at || "Time unavailable"}`;
+          const title = document.createElement("strong"); title.textContent = `${record.pick_date} · ${record.status === "no_pick" ? "NO PICK" : `${record.home_team || "Home"} vs ${record.away_team || "Away"}`}`;
+          const detail = document.createElement("small"); detail.textContent = `${record.model_name || "No model"} · probability ${Number.isFinite(Number(record.probability)) ? `${(Number(record.probability) * 100).toFixed(2)}%` : "—"} · immutable snapshot`;
+          row.append(title, detail); panel.append(row);
+        });
+      }
+      if (records.length) {
+        const historyTitle = document.createElement("h3"); historyTitle.textContent = "Prediction records"; panel.append(historyTitle);
+        const list = document.createElement("div"); list.className = "sports-fixture-list";
+        records.slice(0, 100).forEach((record) => {
+          const row = document.createElement("article"); row.className = "fixture-card";
+          const title = document.createElement("strong"); title.textContent = `${record.result_status} · ${record.home_team || "Home"} vs ${record.away_team || "Away"}`;
+          const detail = document.createElement("small"); detail.textContent = `${record.competition || "Competition unavailable"} · ${record.model_name || "Model unavailable"} ${record.model_version || ""} · probability ${Number.isFinite(Number(record.probability)) ? `${(Number(record.probability) * 100).toFixed(2)}%` : "—"} · ${record.settlement_note}`;
           row.append(title, detail); list.append(row);
         }); panel.append(list);
       }
       content.replaceChildren(heading, panel);
-    } catch { content.replaceChildren(heading, pagePanel("Audit unavailable", "The audit service could not be reached. No records are being fabricated.")); }
+    } catch { content.replaceChildren(heading, pagePanel("History unavailable", "The prediction history service could not be reached. No records are being fabricated.")); }
   }
 
   function formatPodDate(value) {

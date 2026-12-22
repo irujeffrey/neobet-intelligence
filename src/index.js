@@ -312,6 +312,44 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/prediction-history") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const sport = url.searchParams.get("sport");
+    const resultFilter = url.searchParams.get("result");
+    if (sport && !["football", "basketball"].includes(sport)) return json({ error: "sport must be football or basketball" }, 400);
+    if (resultFilter && !["WON", "LOST", "PENDING", "NO PICK", "DRAFT"].includes(resultFilter)) return json({ error: "unsupported result filter" }, 400);
+    const basketballAllowed = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
+    const conditions = [basketballAllowed ? "1 = 1" : "p.sport <> 'basketball'"];
+    const bindings = [];
+    if (sport) { conditions.push("p.sport = ?"); bindings.push(sport); }
+    try {
+      const rows = await env.DB.prepare(`SELECT p.id, p.sport, p.market, p.selection, p.decision, p.probability, p.calibrated,
+        p.model_name, p.model_version, p.status AS prediction_status, p.created_at, p.published_at,
+        p.no_bet_reason, f.id AS fixture_id, f.scheduled_at, f.status AS fixture_status, f.home_score, f.away_score,
+        c.name AS competition, home.name AS home_team, away.name AS away_team, s.result AS settlement_result, s.settled_at
+        FROM predictions p JOIN fixtures f ON f.id = p.fixture_id LEFT JOIN competitions c ON c.id = f.competition_id
+        JOIN teams home ON home.id = f.home_team_id JOIN teams away ON away.id = f.away_team_id
+        LEFT JOIN prediction_settlements s ON s.prediction_id = p.id
+        WHERE ${conditions.join(" AND ")} ORDER BY p.created_at DESC LIMIT 1000`).bind(...bindings).all();
+      const records = (rows.results || []).map((row) => {
+        const complete = row.fixture_status === "finished" && row.home_score !== null && row.away_score !== null;
+        let result = row.prediction_status === "draft" ? "DRAFT" : "PENDING";
+        if (row.settlement_result) result = row.settlement_result.toUpperCase();
+        else if (complete && ["home", "draw", "away"].includes(row.selection)) {
+          const actual = row.home_score > row.away_score ? "home" : row.home_score < row.away_score ? "away" : "draw";
+          result = actual === row.selection ? "WON" : "LOST";
+        }
+        return { ...row, result_status: result, settlement_eligible: complete, settlement_note: complete ? "Verified final score present." : "Pending: no complete verified final score; postponed, abandoned, or incomplete fixtures are not settled." };
+      }).filter((row) => !resultFilter || row.result_status === resultFilter);
+      const daily = await env.DB.prepare(`SELECT pick_date, sport, market, fixture_id, selection, selection_label, probability,
+        competition, home_team, away_team, scheduled_at, model_name, model_version, status, created_at
+        FROM daily_picks ORDER BY pick_date DESC LIMIT 365`).all();
+      return json({ generated_at: new Date().toISOString(), time_zone: "Africa/Lagos", records,
+        daily_records: daily.results || [], filters: { sport: sport || "all", result: resultFilter || "all" },
+        immutable: true, settlement_policy: "Only verified finished fixtures with complete scores may settle. NO PICK and pending records remain visible; no approval or publication is performed." });
+    } catch { return json({ error: "Prediction history is temporarily unavailable" }, 503); }
+  }
+
   if (url.pathname === "/api/fixtures") {
     const basketballPublicApproved = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
     const requestedSport = url.searchParams.get("sport");
