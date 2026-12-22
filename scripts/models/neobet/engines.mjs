@@ -15,11 +15,16 @@ function attention(f) { const values = [f.formDiff, f.goalDiff / 2, f.attackDiff
 function bivariate(f) { const result = poisson1x2(Math.max(0.2, base(f).home), Math.max(0.2, base(f).away)); const correlation = Math.min(0.08, Math.max(-0.08, f.drawRate - 1 / 3)); return normalize([result.probabilities.home * (1 - correlation), result.probabilities.draw * (1 + correlation), result.probabilities.away * (1 - correlation)]); }
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
+export const OOS_VALIDATION_WINDOW = 120;
+const oosWeightCache = new Map();
 
 // Learn weights from walk-forward predictions made strictly before each validation match.
 // This deliberately uses raw completed scores only; it never reads prediction rows.
 function oosWeights(rows, targetDate) {
-  const orderedRows = rows.filter((row) => String(row.match_date).slice(0, 10) < targetDate).sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const eligibleRows = rows.filter((row) => String(row.match_date).slice(0, 10) < targetDate).sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const orderedRows = eligibleRows.slice(-OOS_VALIDATION_WINDOW);
+  const cacheKey = `${orderedRows.length}:${orderedRows[0]?.match_date || "none"}:${orderedRows.at(-1)?.match_date || "none"}:${targetDate}`;
+  if (oosWeightCache.has(cacheKey)) return oosWeightCache.get(cacheKey);
   const losses = Array.from({ length: baseImplementations.length }, () => []);
   for (let index = 3; index < orderedRows.length; index += 1) {
     const validation = orderedRows[index];
@@ -34,7 +39,9 @@ function oosWeights(rows, targetDate) {
   }
   const weights = losses.map((values) => values.length ? 1 / (0.001 + values.reduce((sum, value) => sum + value, 0) / values.length) : 1);
   const total = weights.reduce((sum, value) => sum + value, 0);
-  return weights.map((value) => value / total);
+  const normalized = weights.map((value) => value / total);
+  oosWeightCache.set(cacheKey, normalized);
+  return normalized;
 }
 
 function ensemble(f, rows, targetDate) {

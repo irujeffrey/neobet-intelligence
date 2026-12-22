@@ -23,7 +23,7 @@ The repository does not have licensed or installed training dependencies for pro
 
 - NeoBet tree families use distinct boosted-stump, leafwise-binned, ordered-statistic and bagged-threshold transforms.
 - NeoBet Bayesian, causal-convolution, recurrent-state, causal-attention and correlated-scoreline engines use separate mathematical transforms over ordered team score history.
-- NeoBet's dynamic ensemble learns inverse Brier-loss weights from walk-forward base predictions made strictly before each validation match. It does not use arbitrary probability weights.
+- NeoBet's dynamic ensemble learns inverse Brier-loss weights from walk-forward base predictions made strictly before each validation match. It uses a bounded 120-row recent validation window and caches only by the raw-history date range plus target date; it does not use arbitrary probability weights or future rows.
 - KAIRO uses separate Bayesian, Markov, Gaussian-similarity, negative-binomial, Skellam, latent-regime, graph-strength, temporal-fusion, hazard and regime-mixture transforms.
 
 These are experimental research implementations, not claims that external XGBoost, LightGBM, CatBoost, TCN, LSTM, Transformer, GNN or TIF-Net libraries were trained. Any promotion would require independent prospective evidence, calibration and governance approval.

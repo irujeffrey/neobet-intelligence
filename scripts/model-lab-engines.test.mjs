@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ALL_NEOBET_MODELS, NEOBET_MODELS } from "./models/neobet/registry.mjs";
 import { predictNeoBet } from "./models/neobet/engines.mjs";
+import { OOS_VALIDATION_WINDOW } from "./models/neobet/engines.mjs";
 import { ALL_KAIRO_MODELS, KAIRO_MODELS } from "./models/kairo/registry.mjs";
 import { predictKairo } from "./models/kairo/engines.mjs";
 
@@ -52,4 +53,8 @@ test("NeoBet out-of-sample ensemble ignores results on or after the target date"
   const before = predictNeoBet(ensemble, rows, "A", "B", "2024-02-10");
   const withFuture = predictNeoBet(ensemble, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
   assert.deepEqual(withFuture.probabilities, before.probabilities);
+});
+
+test("NeoBet ensemble uses a bounded walk-forward validation window", () => {
+  assert.equal(OOS_VALIDATION_WINDOW, 120);
 });
