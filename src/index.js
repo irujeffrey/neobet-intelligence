@@ -104,7 +104,10 @@ async function buildSystemHealth(env) {
       { key: "deployment", label: "Deployment metadata", status: "UNAVAILABLE", reason: "The Worker does not expose a build identifier; no deployment claim is inferred from D1 data." },
     ];
     const order = { HEALTHY: 0, WARNING: 1, CRITICAL: 2, UNAVAILABLE: 3 };
-    const overall = indicators.reduce((worst, item) => order[item.status] > order[worst] ? item.status : worst, "HEALTHY");
+    // Optional deployment metadata is deliberately unavailable at runtime; it must not
+    // make an otherwise observable D1-backed pipeline look offline.
+    const operationalIndicators = indicators.filter((item) => item.key !== "deployment");
+    const overall = operationalIndicators.reduce((worst, item) => order[item.status] > order[worst] ? item.status : worst, "HEALTHY");
     return {
       generated_at: generatedAt, time_zone: "Africa/Lagos", overall_status: overall,
       database: { connected: true, schema: "ready", required_tables: requiredTables },
