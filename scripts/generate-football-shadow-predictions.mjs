@@ -309,7 +309,7 @@ function insertPrediction(row) {
     ${sql(row.data_quality)}, NULL, 0, NULL,
     'Shadow estimate only; model calibration is not approved for publication.',
     ${sql(row.explanation)}, ${sql(row.model_name)}, ${sql(MODEL_VERSION)}, 'draft', NULL, 'NEOBET',
-    ${sql(`openfootball:${row.competition}:${row.scheduled_at.slice(0, 10)}:completed-before-cutoff`)}
+    ${sql(`openfootball:historical-results:${row.target_date}:completed-before-cutoff`)}
   );`;
 }
 
@@ -401,6 +401,7 @@ async function main() {
         probability: probabilities[index],
         data_quality: bothTeamsKnown ? dataQuality : "fair",
         explanation,
+        target_date: targetDate,
       }));
       preparedPredictions += 1;
     }

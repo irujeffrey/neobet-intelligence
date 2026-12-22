@@ -66,7 +66,7 @@ function insertPrediction(row) {
     ${sql(row.data_quality)}, NULL, 0, NULL,
     'KAIRO is an uncalibrated research challenger; public selection is prohibited.',
     ${sql(row.explanation)}, ${sql(row.model_name)}, ${sql(KAIRO_MODEL_VERSION)}, 'draft', NULL, 'KAIRO',
-    ${sql(`openfootball:${row.competition}:${row.scheduled_at.slice(0, 10)}:completed-before-cutoff`)}
+    ${sql(`openfootball:historical-results:${row.target_date}:completed-before-cutoff`)}
   );`;
 }
 
@@ -147,6 +147,7 @@ async function main() {
           fixture_id: fixture.fixture_id, model_version_id: modelVersionId, model_name: competitionModelName, selection,
           probability: probabilities[selection], data_quality: dataQuality,
           explanation,
+          target_date: targetDate,
         }));
         preparedRows += 1;
       }
