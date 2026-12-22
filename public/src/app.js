@@ -993,19 +993,26 @@
     const heading = pageHeading("PUBLIC SYSTEM STATUS", "System status", "Read-only provider health, data freshness, and service availability.");
     content.replaceChildren(heading, pagePanel("Loading operations", "Checking database and provider health…"));
     try {
-      const [healthResponse, statusResponse] = await Promise.all([fetch("/api/health", { cache: "no-store" }), fetch("/api/data-status", { cache: "no-store" })]);
-      const health = healthResponse.ok ? await healthResponse.json() : { database: "unavailable" };
-      const providers = statusResponse.ok ? ((await statusResponse.json()).providers || []) : [];
-      const panel = pagePanel("System status", `Database: ${health.database || "unknown"}. Provider runs are read-only here; updates run through GitHub Actions.`);
+      const response = await fetch("/api/system-health", { cache: "no-store" });
+      const health = await response.json();
+      const panel = pagePanel("System status", `Overall: ${health.overall_status || "UNAVAILABLE"} · Observed ${health.generated_at || "unknown"}. All operational writes remain in GitHub Actions.`);
+      const refresh = document.createElement("button");
+      refresh.className = "button button-quiet"; refresh.type = "button"; refresh.textContent = "↻ Refresh health";
+      refresh.onclick = () => loadAdmin(content);
+      panel.append(refresh);
       const list = document.createElement("div"); list.className = "sports-fixture-list";
-      providers.forEach((provider) => {
+      (health.indicators || []).forEach((indicator) => {
         const row = document.createElement("article"); row.className = "fixture-card";
-        const title = document.createElement("strong"); title.textContent = provider.provider || "Provider";
-        const detail = document.createElement("small"); detail.textContent = `${provider.status || "unknown"} · ${provider.records_received || 0} records · last started ${provider.started_at || "unknown"}`;
+        const title = document.createElement("strong"); title.textContent = `${indicator.label || indicator.key}: ${indicator.status || "UNAVAILABLE"}`;
+        const detail = document.createElement("small"); detail.textContent = indicator.reason || "No diagnostic detail available.";
         row.append(title, detail); list.append(row);
       });
-      if (!providers.length) list.append(pagePanel("No provider runs", "Run the appropriate GitHub Actions sync workflow to populate provider status."));
-      panel.append(list); content.replaceChildren(heading, panel);
+      const observed = document.createElement("p"); observed.className = "panel-footnote";
+      const history = health.historical || {};
+      const fixtureTotal = (health.fixtures || []).reduce((sum, row) => sum + Number(row.total || 0), 0);
+      const predictionTotal = (health.predictions || []).reduce((sum, row) => sum + Number(row.total || 0), 0);
+      observed.textContent = `Observed data: ${history.total || 0} historical matches across ${history.competitions || 0} competitions · ${fixtureTotal} fixtures · ${predictionTotal} prediction rows. No missing values are replaced with fake status.`;
+      panel.append(list, observed); content.replaceChildren(heading, panel);
     } catch { content.replaceChildren(heading, pagePanel("Operations unavailable", "The health service could not be reached.")); }
   }
 

@@ -34,6 +34,92 @@ function isIsoDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function healthStatus({ healthy = false, warning = false, unavailable = false } = {}) {
+  if (unavailable) return "UNAVAILABLE";
+  if (healthy) return "HEALTHY";
+  if (warning) return "WARNING";
+  return "CRITICAL";
+}
+
+async function buildSystemHealth(env) {
+  if (!env.DB) {
+    return {
+      generated_at: new Date().toISOString(),
+      time_zone: "Africa/Lagos",
+      overall_status: "UNAVAILABLE",
+      indicators: [{ key: "database", label: "Database", status: "UNAVAILABLE", reason: "D1 binding is not configured." }],
+    };
+  }
+
+  const generatedAt = new Date().toISOString();
+  const query = async (sql) => (await env.DB.prepare(sql).all()).results || [];
+  try {
+    const tables = new Set((await query("SELECT name FROM sqlite_master WHERE type = 'table'")).map((row) => row.name));
+    const requiredTables = ["fixtures", "competitions", "historical_match_results", "predictions", "provider_sync_runs"];
+    const missingTables = requiredTables.filter((table) => !tables.has(table));
+    if (missingTables.length) {
+      return { generated_at: generatedAt, time_zone: "Africa/Lagos", overall_status: "CRITICAL",
+        indicators: [{ key: "database", label: "Database schema", status: "CRITICAL", reason: `Missing tables: ${missingTables.join(", ")}.` }],
+        database: { connected: true, schema: "incomplete", missing_tables: missingTables } };
+    }
+
+    const [syncs, history, competitions, fixtures, predictions] = await Promise.all([
+      query(`SELECT p.name AS provider, r.started_at, r.finished_at, r.status, r.records_received,
+        r.error_code, r.error_summary FROM provider_sync_runs r JOIN providers p ON p.id = r.provider_id
+        WHERE r.started_at = (SELECT MAX(latest.started_at) FROM provider_sync_runs latest WHERE latest.provider_id = r.provider_id)
+        ORDER BY p.name`),
+      query(`SELECT COUNT(*) AS total, COUNT(DISTINCT competition_code) AS competitions,
+        MAX(imported_at) AS latest_imported_at, MIN(match_date) AS oldest_match_date,
+        MAX(match_date) AS newest_match_date FROM historical_match_results`),
+      query(`SELECT sport, COUNT(*) AS registered, COUNT(DISTINCT name) AS distinct_names
+        FROM competitions GROUP BY sport`),
+      query(`SELECT sport, COUNT(*) AS total, SUM(CASE WHEN data_quality = 'good' THEN 1 ELSE 0 END) AS good,
+        SUM(CASE WHEN data_quality IN ('poor', 'unavailable') THEN 1 ELSE 0 END) AS weak,
+        SUM(CASE WHEN source_updated_at IS NULL OR source_updated_at < datetime('now', '-7 days') THEN 1 ELSE 0 END) AS stale
+        FROM fixtures GROUP BY sport`),
+      query(`SELECT sport, COUNT(*) AS total, MAX(created_at) AS latest_created_at,
+        SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft,
+        SUM(CASE WHEN decision = 'no_bet' THEN 1 ELSE 0 END) AS no_bet
+        FROM predictions GROUP BY sport`),
+    ]);
+
+    const historyRow = history[0] || {};
+    const syncFailures = syncs.filter((row) => row.status !== "succeeded");
+    const syncHealthy = syncs.length > 0 && syncFailures.length === 0;
+    const historyHealthy = Number(historyRow.total || 0) > 0 && Boolean(historyRow.latest_imported_at);
+    const fixtureRows = fixtures.map((row) => ({ ...row, total: Number(row.total || 0), good: Number(row.good || 0), weak: Number(row.weak || 0), stale: Number(row.stale || 0) }));
+    const fixtureWarning = fixtureRows.some((row) => row.weak > 0 || row.stale > 0);
+    const predictionRows = predictions.map((row) => ({ ...row, total: Number(row.total || 0), draft: Number(row.draft || 0), no_bet: Number(row.no_bet || 0) }));
+    const indicators = [
+      { key: "database", label: "Database", status: "HEALTHY", reason: "D1 is connected and the required schema is present." },
+      { key: "provider_sync", label: "Provider sync", status: healthStatus({ healthy: syncHealthy, warning: syncs.length > 0 && syncFailures.length > 0, unavailable: !syncs.length }),
+        reason: syncs.length ? (syncFailures.length ? `${syncFailures.length} provider run(s) are not successful.` : "Latest recorded run for each provider succeeded.") : "No provider sync runs are recorded." },
+      { key: "historical_import", label: "Historical import", status: healthStatus({ healthy: historyHealthy, unavailable: !historyRow.total }),
+        reason: historyHealthy ? `${historyRow.total} completed historical matches are stored.` : "No imported historical match rows are recorded." },
+      { key: "fixtures", label: "Fixture quality and freshness", status: healthStatus({ healthy: fixtureRows.length > 0 && !fixtureWarning, warning: fixtureWarning, unavailable: !fixtureRows.length }),
+        reason: fixtureRows.length ? `${fixtureRows.reduce((sum, row) => sum + row.total, 0)} fixtures observed; stale or weak rows are reported separately.` : "No fixtures are recorded." },
+      { key: "predictions", label: "Prediction generation", status: healthStatus({ healthy: predictionRows.length > 0, unavailable: !predictionRows.length }),
+        reason: predictionRows.length ? "Prediction rows exist; publication and calibration remain governed by existing safeguards." : "No prediction rows are recorded yet." },
+      { key: "api", label: "API availability", status: "HEALTHY", reason: "This health response was served successfully by the Worker." },
+      { key: "deployment", label: "Deployment metadata", status: "UNAVAILABLE", reason: "The Worker does not expose a build identifier; no deployment claim is inferred from D1 data." },
+    ];
+    const order = { HEALTHY: 0, WARNING: 1, CRITICAL: 2, UNAVAILABLE: 3 };
+    const overall = indicators.reduce((worst, item) => order[item.status] > order[worst] ? item.status : worst, "HEALTHY");
+    return {
+      generated_at: generatedAt, time_zone: "Africa/Lagos", overall_status: overall,
+      database: { connected: true, schema: "ready", required_tables: requiredTables },
+      syncs, historical: { ...historyRow, total: Number(historyRow.total || 0), competitions: Number(historyRow.competitions || 0) },
+      competitions, fixtures: fixtureRows, predictions: predictionRows,
+      failures: syncFailures.map((row) => ({ provider: row.provider, status: row.status, error_code: row.error_code, error_summary: row.error_summary })),
+      indicators,
+    };
+  } catch (error) {
+    return { generated_at: generatedAt, time_zone: "Africa/Lagos", overall_status: "UNAVAILABLE",
+      indicators: [{ key: "database", label: "Database", status: "UNAVAILABLE", reason: "D1 health queries could not be completed." }],
+      error: error instanceof Error ? error.message : "Unknown D1 error" };
+  }
+}
+
 async function api(request, env, url) {
   if (request.method !== "GET") {
     return json({ error: "Method not allowed" }, 405);
@@ -50,6 +136,11 @@ async function api(request, env, url) {
     } catch {
       return json({ ok: false, database: "unavailable" }, 503);
     }
+  }
+
+  if (url.pathname === "/api/system-health") {
+    const health = await buildSystemHealth(env);
+    return json(health, health.overall_status === "UNAVAILABLE" ? 503 : 200);
   }
 
   if (url.pathname === "/api/picks-of-the-day") {
