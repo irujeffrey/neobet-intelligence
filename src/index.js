@@ -475,7 +475,7 @@ async function api(request, env, url) {
     const nowIso = new Date(now).toISOString();
     const modelId = "basketball-nba-elo-shadow-fixed-0-1-0";
     try {
-      const [settledResult, upcomingResult] = await Promise.all([
+      const [settledResult, upcomingResult, strengthResult] = await Promise.all([
         env.DB.prepare(`
           SELECT p.probability, f.home_score, f.away_score
           FROM predictions AS p
@@ -509,7 +509,20 @@ async function api(request, env, url) {
           ORDER BY f.scheduled_at ASC
           LIMIT 100
         `).bind(modelId, new Date(fromTime).toISOString(), new Date(toTime).toISOString(), nowIso).all(),
+        env.DB.prepare(`SELECT home.name AS home_team, away.name AS away_team, f.home_score, f.away_score
+          FROM fixtures f JOIN competitions c ON c.id = f.competition_id
+          JOIN teams home ON home.id = f.home_team_id JOIN teams away ON away.id = f.away_team_id
+          WHERE f.sport = 'basketball' AND c.name = 'NBA' AND f.status = 'finished'
+            AND f.home_score IS NOT NULL AND f.away_score IS NOT NULL LIMIT 1000`).all(),
       ]);
+      const strengths = new Map();
+      for (const row of strengthResult.results || []) {
+        for (const side of [{ name: row.home_team, points: Number(row.home_score), opponent: Number(row.away_score) }, { name: row.away_team, points: Number(row.away_score), opponent: Number(row.home_score) }]) {
+          const current = strengths.get(side.name) || { team: side.name, games: 0, wins: 0, points_for: 0, points_against: 0 };
+          current.games += 1; current.wins += side.points > side.opponent ? 1 : 0; current.points_for += side.points; current.points_against += side.opponent; strengths.set(side.name, current);
+        }
+      }
+      const teamStrength = [...strengths.values()].map((row) => ({ ...row, win_rate: row.games ? row.wins / row.games : null, point_diff_per_game: row.games ? (row.points_for - row.points_against) / row.games : null }));
       const settled = (settledResult.results || []).filter((row) => Number.isFinite(row.probability) &&
         row.probability >= 0 && row.probability <= 1 && Number.isInteger(row.home_score) &&
         Number.isInteger(row.away_score));
@@ -553,6 +566,7 @@ async function api(request, env, url) {
           home_probability: eligible ? row.home_probability : null,
           away_probability: eligible ? 1 - row.home_probability : null,
           decision: "NO BET", calibrated: false, eligible,
+          team_strength: { home: teamStrength.find((team) => team.team === row.home_team) || null, away: teamStrength.find((team) => team.team === row.away_team) || null },
           reason: eligible ? "Experimental score-history estimate only; uncalibrated and no betting value assessed. NO BET." :
             row.data_quality !== "good" ? "Fixture data quality is insufficient; NO BET." :
               !sourceFresh ? "Fixture source data is missing or more than seven days old; NO BET." :
@@ -563,7 +577,8 @@ async function api(request, env, url) {
         enabled: true,
         generated_at: new Date().toISOString(), day_from: from, day_to: to,
         publication_status: "public experimental NBA model leans; every selection remains NO BET",
-        model: { name: "NBA Elo fixed-reference shadow", version: "0.1.0", calibrated: false },
+        model: { name: "NBA Elo fixed-reference shadow", version: "0.1.0", calibrated: false, market: "winner only", decision: "NO BET" },
+        coverage: { competition: "NBA", WNBA: "not enabled: no verified free public-display source", team_strength: "derived only from stored finished NBA scores" },
         safeguards: { all_rows_no_bet: true, requires_good_data_quality: true, max_source_age_days: 7,
           requires_30_minutes_before_tip: true, approved_for_betting: false },
         metrics: settled.length ? { settled_forecasts: settled.length, accuracy: correct / settled.length,
