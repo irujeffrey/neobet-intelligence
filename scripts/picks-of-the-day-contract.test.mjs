@@ -15,6 +15,8 @@ test("daily pick schema stores one immutable record per Lagos date", () => {
   assert.match(picker, /Africa\/Lagos/);
   assert.match(picker, /INSERT OR IGNORE INTO daily_picks/);
   assert.match(picker, /already_snapshotted/);
+  assert.match(picker, /fs\.writeFileSync\(output, "SELECT 1;\\n"/);
+  assert.doesNotMatch(picker, /SELECT 1;\\\\n/);
 });
 
 test("daily pick requires a complete good-quality football 1X2 forecast", () => {

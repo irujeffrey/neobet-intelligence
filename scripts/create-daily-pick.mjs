@@ -50,7 +50,7 @@ async function main() {
   const existing = await queryD1(`SELECT pick_date FROM daily_picks WHERE pick_date = ${sql(date)} LIMIT 1`);
   if (existing.length) {
     const output = path.join(process.env.RUNNER_TEMP || process.cwd(), "neobet-daily-pick.sql");
-    fs.writeFileSync(output, "SELECT 1;\\n", { encoding: "utf8", mode: 0o600 });
+    fs.writeFileSync(output, "SELECT 1;\n", { encoding: "utf8", mode: 0o600 });
     console.log(JSON.stringify({ date, status: "already_snapshotted", immutable: true }));
     return;
   }
