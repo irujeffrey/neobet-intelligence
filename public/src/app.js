@@ -226,7 +226,7 @@
         target.append(empty);
         return;
       }
-      // Best Pick is one strongest lean; Pick of the Day is every lean meeting the 65% threshold.
+      // Best Pick is one strongest lean; Pick of the Day is one strongest qualified lean.
       // These are experimental model probabilities, not calibrated betting recommendations.
       const rankedForecasts = matches
         .filter((match) => match.probabilities &&
@@ -290,7 +290,7 @@
       dayTitle.textContent = "KAIRO Picks of the Day";
       const dayBadge = document.createElement("span");
       dayBadge.className = "fixture-no-bet shadow-no-bet";
-      dayBadge.textContent = `${qualifiedPicks.length} QUALIFIED · NO BET`;
+      dayBadge.textContent = `${qualifiedPicks.length ? 1 : 0} QUALIFIED · NO BET`;
       dayHeading.append(dayTitle, dayBadge);
       const thresholdNote = document.createElement("p");
       thresholdNote.className = "panel-footnote";
@@ -298,9 +298,8 @@
       daySection.append(dayHeading, thresholdNote);
 
       if (qualifiedPicks.length) {
-        const picksList = document.createElement("div");
-        picksList.className = "kairo-picks-list";
-        qualifiedPicks.forEach((item) => {
+        const item = qualifiedPicks[0];
+        {
           const card = document.createElement("article");
           const band = item.probability >= 0.75 ? "strong" : item.probability >= 0.70 ? "high" : "qualified";
           card.className = `kairo-pick-card kairo-pick-${band}`;
@@ -324,9 +323,8 @@
           kickoff.dateTime = item.match.scheduled_at;
           kickoff.textContent = formatKickoff(item);
           card.append(meta, teams, selection, kickoff);
-          picksList.append(card);
-        });
-        daySection.append(picksList);
+          daySection.append(card);
+        }
       } else {
         const none = document.createElement("p");
         none.className = "fixture-message";
@@ -338,60 +336,6 @@
       qualificationCaveat.textContent = "The 65% threshold and colour bands are initial display rules, not statistically validated performance guarantees. KAIRO is experimental and uncalibrated; all selections remain NO BET.";
       daySection.append(qualificationCaveat);
       target.append(daySection);
-      const groups = new Map();
-      for (const match of matches) {
-        const competition = match.competition || "Other competitions";
-        if (!groups.has(competition)) groups.set(competition, []);
-        groups.get(competition).push(match);
-      }
-      for (const [competition, fixtures] of groups) {
-        const section = document.createElement("section");
-        section.className = "page-panel shadow-league";
-        const heading = document.createElement("div");
-        heading.className = "shadow-league-heading";
-        const title = document.createElement("h2");
-        title.textContent = competition;
-        const count = document.createElement("span");
-        count.className = "fixture-no-bet shadow-no-bet";
-        count.textContent = `${fixtures.length} FORECAST${fixtures.length === 1 ? "" : "S"}`;
-        heading.append(title, count);
-        section.append(heading);
-        const list = document.createElement("div");
-        list.className = "shadow-forecast-list";
-        for (const match of fixtures) {
-          const card = document.createElement("article");
-          card.className = "shadow-forecast-card";
-          const teams = document.createElement("strong");
-          teams.textContent = `${match.home_team} vs ${match.away_team}`;
-          const time = document.createElement("time");
-          time.dateTime = match.scheduled_at;
-          time.textContent = Number.isFinite(Date.parse(match.scheduled_at))
-            ? new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(match.scheduled_at)) + " WAT"
-            : "Kickoff unavailable";
-          const copy = document.createElement("div");
-          copy.className = "shadow-forecast-copy";
-          const forecast = document.createElement("p");
-          forecast.className = "shadow-model-pick";
-          if (match.probabilities) {
-            const p = match.probabilities;
-            const best = ["home", "draw", "away"].reduce((a, b) => p[b] > p[a] ? b : a, "home");
-            const selected = best === "home" ? match.home_team : best === "away" ? match.away_team : "Draw";
-            forecast.textContent = `KAIRO lean: ${selected} · ${(p[best] * 100).toFixed(1)}% | Home ${(p.home * 100).toFixed(1)}% · Draw ${(p.draw * 100).toFixed(1)}% · Away ${(p.away * 100).toFixed(1)}%`;
-          } else {
-            forecast.textContent = "Probability withheld: fixture data quality or freshness did not pass the display check.";
-          }
-          const note = document.createElement("p");
-          note.textContent = `Data quality: ${match.data_quality || "unknown"} · Model ${match.model_version || "version unavailable"} · ${match.reason || "Experimental estimate; NO BET."}`;
-          copy.append(forecast, note);
-          const badge = document.createElement("span");
-          badge.className = "fixture-no-bet shadow-no-bet";
-          badge.textContent = "NO BET";
-          card.append(teams, time, copy, badge);
-          list.append(card);
-        }
-        section.append(list);
-        target.append(section);
-      }
     } catch {
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";
