@@ -138,6 +138,22 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Summarize pipeline outcome and failures
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Historical import pipeline outcome"
+            echo
+            echo "- **Job status:** `${{ job.status }}`"
+            echo "- **Order:** import remote D1 → verify history → evaluate competitions → generate shadow predictions → verify persisted rows → compare challengers"
+            echo "- **Publication:** no automatic approval or publication; prediction rows must remain draft, NO BET, and uncalibrated"
+            if [[ "${{ job.status }}" != "success" ]]; then
+              echo
+              echo "> Failure details are in the first failed step above. Later steps are intentionally not treated as successful when an earlier gate fails."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Summarize history import
         if: always()
         shell: bash

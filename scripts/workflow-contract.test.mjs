@@ -33,6 +33,12 @@ test("history verification retries transient remote D1 visibility failures", () 
   assert.match(historyVerifier, /total < Number\(expected\.total_completed_matches \|\| 0\)/);
 });
 
+test("historical workflow writes a final failure-aware pipeline summary", () => {
+  assert.match(workflow, /Summarize pipeline outcome and failures/);
+  assert.match(workflow, /\$\{\{ job\.status \}\}/);
+  assert.match(workflow, /draft, NO BET, and uncalibrated/);
+});
+
 test("historical imports avoid the high-read upsert path", () => {
   assert.match(historyImporter, /INSERT OR IGNORE INTO historical_match_results/);
   assert.doesNotMatch(historyImporter, /ON CONFLICT\(id\) DO UPDATE/);
