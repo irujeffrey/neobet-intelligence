@@ -7,6 +7,8 @@ const invalid = rows.filter((row) => row.status !== "draft" || row.decision !== 
 if (invalid.length) throw new Error(`Unsafe independent model-lab rows detected: ${JSON.stringify(invalid)}`);
 const invalidRegistry = registries.filter((row) => Number(row.models) !== 11);
 if (invalidRegistry.length) throw new Error(`Expected 11 registered models per platform: ${JSON.stringify(registries)}`);
-const report = { registries, rows, safeguards: "Every model-lab row is draft, no_bet, calibrated=0; registries remain platform-separated." };
+const missingRows = ["NEOBET", "KAIRO"].filter((platform) => !rows.some((row) => row.platform === platform && Number(row.rows) > 0));
+if (missingRows.length) throw new Error(`No persisted model-lab rows found for: ${missingRows.join(", ")}`);
+const report = { registries, rows, persisted_platforms: ["NEOBET", "KAIRO"], safeguards: "Every model-lab row is draft, no_bet, calibrated=0; registries remain platform-separated." };
 console.log(JSON.stringify(report, null, 2));
-if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `# Independent football model-lab verification\n\n- NeoBet registry: ${registries.find((row) => row.platform === "NEOBET")?.models || 0}/11\n- KAIRO registry: ${registries.find((row) => row.platform === "KAIRO")?.models || 0}/11\n- Safeguard: every discovered row is draft, NO BET, and uncalibrated.\n`);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `# Independent football model-lab verification\n\n- NeoBet registry: ${registries.find((row) => row.platform === "NEOBET")?.models || 0}/11\n- KAIRO registry: ${registries.find((row) => row.platform === "KAIRO")?.models || 0}/11\n- Persisted rows: ${rows.map((row) => `${row.platform}=${row.rows}`).join(", ")}\n- Failures: none; all persisted rows passed the safeguard query.\n- Safeguard: every discovered row is draft, NO BET, and uncalibrated.\n`);

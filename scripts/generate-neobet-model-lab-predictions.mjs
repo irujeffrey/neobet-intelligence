@@ -18,12 +18,13 @@ for (const model of ALL_NEOBET_MODELS) {
 }
 
 let prepared = 0; let skipped = 0; const byModel = Object.fromEntries(NEOBET_MODELS.map((model) => [model.name, 0]));
+const skipReasons = { no_historical_rows_for_competition: 0, insufficient_model_data: 0 };
 for (const fixture of fixtures) {
   const rows = history.filter((row) => row.competition_name === fixture.competition);
   const targetDate = fixture.scheduled_at.slice(0, 10);
   for (const model of NEOBET_MODELS) {
     const prediction = predictNeoBet(model, rows, fixture.home_team, fixture.away_team, targetDate);
-    if (!prediction.data_requirements_met) { skipped += 1; continue; }
+    if (!prediction.data_requirements_met) { skipped += 1; skipReasons[rows.length ? "insufficient_model_data" : "no_historical_rows_for_competition"] += 1; continue; }
     const snapshot = `openfootball:${fixture.competition}:${targetDate}:completed-before-cutoff`;
     for (const selection of ["home", "draw", "away"]) {
       const id = stableId(PLATFORM, model.id, fixture.fixture_id, selection);
@@ -35,7 +36,7 @@ for (const fixture of fixtures) {
 }
 const output = path.join(outputDir, "neobet-model-lab.sql");
 fs.writeFileSync(output, `${statements.join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
-const summary = { platform: PLATFORM, model_count: ALL_NEOBET_MODELS.length, new_model_count: NEOBET_MODELS.length, fixture_count: fixtures.length, prediction_rows_prepared: prepared, fixture_model_pairs: Object.values(byModel).reduce((a, b) => a + b, 0), skipped_pairs: skipped, models: byModel, publication: "draft/no_bet/uncalibrated" };
+const summary = { platform: PLATFORM, model_count: ALL_NEOBET_MODELS.length, new_model_count: NEOBET_MODELS.length, fixture_count: fixtures.length, prediction_rows_prepared: prepared, fixture_model_pairs: Object.values(byModel).reduce((a, b) => a + b, 0), skipped_pairs: skipped, skipped_reasons: skipReasons, models: byModel, publication: "draft/no_bet/uncalibrated" };
 fs.writeFileSync(path.join(outputDir, "neobet-model-lab-summary.json"), `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 console.log(JSON.stringify(summary, null, 2));
-if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `# NeoBet independent model lab\n\n- Models: ${ALL_NEOBET_MODELS.length} (existing preserved + ${NEOBET_MODELS.length} new)\n- Fixtures observed: ${fixtures.length}\n- Draft NO BET rows prepared: ${prepared}\n- Skipped fixture/model pairs: ${skipped}\n- All rows remain uncalibrated and unpublished.\n`);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `# NeoBet independent model lab\n\n- Models: ${ALL_NEOBET_MODELS.length} (existing preserved + ${NEOBET_MODELS.length} new)\n- Fixtures observed: ${fixtures.length}\n- Draft NO BET rows prepared: ${prepared}\n- Skipped fixture/model pairs: ${skipped} (${skipReasons.no_historical_rows_for_competition} no history; ${skipReasons.insufficient_model_data} insufficient model data)\n- Failures: none reported by generator.\n- All rows remain uncalibrated and unpublished.\n`);
