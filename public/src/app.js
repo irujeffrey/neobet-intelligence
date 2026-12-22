@@ -839,14 +839,16 @@
     try {
       const response = await fetch("/api/performance", { cache: "no-store" });
       if (!response.ok) throw new Error("Performance unavailable");
-      const predictions = (await response.json()).predictions || [];
+      const result = await response.json();
+      const predictions = result.predictions || [];
+      const reported = result.metrics?.all || {};
       const settled = predictions.filter((item) => ["win", "loss", "push", "void"].includes(item.settlement_result));
       const decided = settled.filter((item) => ["win", "loss"].includes(item.settlement_result));
       const wins = decided.filter((item) => item.settlement_result === "win").length;
       const pushesVoids = settled.length - decided.length;
       const accuracy = decided.length ? `${((wins / decided.length) * 100).toFixed(1)}%` : "—";
       const stats = document.createElement("section"); stats.className = "stats-grid page-stats";
-      [["PUBLISHED PREDICTIONS", predictions.length, "Published records"], ["SETTLED PREDICTIONS", settled.length, "Verified outcomes"], ["ACCURACY", accuracy, "Wins / (wins + losses); pushes and voids excluded"], ["PUSH / VOID", pushesVoids, "Excluded from accuracy"], ["STATUS", settled.length ? "TRACKING" : "WAITING", "No predictions are fabricated"]].forEach(([label, value, foot]) => {
+      [["PUBLISHED PREDICTIONS", predictions.length, "Published records"], ["SETTLED PREDICTIONS", settled.length, "Verified outcomes"], ["ACCURACY", accuracy, "Wins / (wins + losses); pushes and voids excluded"], ["BRIER SCORE", Number.isFinite(reported.brier_score) ? reported.brier_score.toFixed(4) : "—", "Lower is better; verified win/loss sample only"], ["LOG LOSS / ECE", Number.isFinite(reported.log_loss) ? `${reported.log_loss.toFixed(4)} / ${(reported.ece * 100).toFixed(2)}%` : "—", "Lower is better; no result means no metric"], ["PUSH / VOID", pushesVoids, "Excluded from accuracy"], ["STATUS", settled.length ? "TRACKING" : "WAITING", "No predictions are fabricated"]].forEach(([label, value, foot]) => {
         const card = document.createElement("article"); card.className = "stat-card";
         const name = document.createElement("div"); name.className = "stat-heading"; name.textContent = label;
         const number = document.createElement("div"); number.className = "stat-value"; number.textContent = String(value);
@@ -854,6 +856,15 @@
         card.append(name, number, detail); stats.append(card);
       });
       const panel = pagePanel("Published prediction record", settled.length ? "Settled results are shown only after a verified outcome is recorded." : "No published or settled predictions are available yet. The system will show records here when they exist.");
+      const windows = document.createElement("p"); windows.className = "panel-footnote";
+      const last30 = result.metrics?.last_30_days?.sample_size || 0; const last90 = result.metrics?.last_90_days?.sample_size || 0;
+      windows.textContent = `Settled samples: all ${reported.sample_size || 0} · last 30 days ${last30} · last 90 days ${last90}. Model/competition comparisons appear only when the API has settled records.`;
+      panel.append(windows);
+      (result.models || []).forEach((model) => {
+        const line = document.createElement("p"); line.className = "panel-footnote";
+        line.textContent = `${model.model_name} · ${model.sport} · ${model.competition} · n=${model.metrics?.sample_size || 0} · accuracy ${Number.isFinite(model.metrics?.accuracy) ? `${(model.metrics.accuracy * 100).toFixed(1)}%` : "—"} · ${model.metrics?.status || "NO_SETTLED_RESULTS"}`;
+        panel.append(line);
+      });
       content.replaceChildren(heading, stats, panel);
     } catch { content.replaceChildren(heading, pagePanel("Performance unavailable", "The performance service could not be reached. No results are being inferred.")); }
   }

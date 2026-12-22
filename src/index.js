@@ -254,17 +254,38 @@ async function api(request, env, url) {
       const result = await env.DB.prepare(`
         SELECT p.id, p.sport, p.market, p.selection, p.probability, p.model_name, p.model_version,
           p.published_at, f.scheduled_at, f.home_score, f.away_score,
-          home.name AS home_team, away.name AS away_team, s.result AS settlement_result, s.settled_at
+          home.name AS home_team, away.name AS away_team, competition.name AS competition,
+          s.result AS settlement_result, s.settled_at
         FROM predictions AS p
         JOIN fixtures AS f ON f.id = p.fixture_id
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
+        LEFT JOIN competitions AS competition ON competition.id = f.competition_id
         LEFT JOIN prediction_settlements AS s ON s.prediction_id = p.id
         WHERE p.status = 'published'
           ${env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved" ? "" : "AND p.sport <> 'basketball'"}
         ORDER BY p.published_at DESC LIMIT 500
       `).all();
-      return json({ predictions: result.results || [] });
+      const predictions = result.results || [];
+      const metric = (rows) => {
+        const settled = rows.filter((row) => ["win", "loss"].includes(row.settlement_result) && Number.isFinite(Number(row.probability)));
+        if (!settled.length) return { sample_size: 0, accuracy: null, brier_score: null, log_loss: null, ece: null, status: "NO_SETTLED_RESULTS" };
+        const bins = Array.from({ length: 10 }, () => ({ count: 0, probability: 0, outcome: 0 }));
+        let wins = 0; let brier = 0; let logLoss = 0;
+        for (const row of settled) {
+          const p = Math.min(1 - 1e-12, Math.max(1e-12, Number(row.probability)));
+          const y = row.settlement_result === "win" ? 1 : 0;
+          wins += y; brier += (p - y) ** 2; logLoss += -(y * Math.log(p) + (1 - y) * Math.log(1 - p));
+          const bin = bins[Math.min(9, Math.floor(p * 10))]; bin.count += 1; bin.probability += p; bin.outcome += y;
+        }
+        const calibration = bins.filter((bin) => bin.count).reduce((total, bin) => total + (bin.count / settled.length) * Math.abs(bin.probability / bin.count - bin.outcome / bin.count), 0);
+        return { sample_size: settled.length, accuracy: wins / settled.length, brier_score: brier / settled.length, log_loss: logLoss / settled.length, ece: calibration, status: "OBSERVED_SETTLED_SAMPLE" };
+      };
+      const now = Date.now();
+      const windows = { all: predictions, last_30_days: predictions.filter((row) => Date.parse(row.settled_at) >= now - 30 * 86400000), last_90_days: predictions.filter((row) => Date.parse(row.settled_at) >= now - 90 * 86400000) };
+      const modelKeys = [...new Set(predictions.map((row) => `${row.model_name || "unknown"}|${row.sport || "unknown"}|${row.competition || "unknown"}`))];
+      const models = modelKeys.map((key) => { const [model_name, sport, competition] = key.split("|"); const rows = predictions.filter((row) => `${row.model_name || "unknown"}|${row.sport || "unknown"}|${row.competition || "unknown"}` === key); return { model_name, sport, competition, metrics: metric(rows), calibration_status: "reported_as_stored; not inferred" }; });
+      return json({ predictions, metrics: { all: metric(windows.all), last_30_days: metric(windows.last_30_days), last_90_days: metric(windows.last_90_days) }, models, methodology: "Metrics use only published predictions with verified win/loss settlements. Push, void, pending, draft, and uncalibrated rows are not converted into success." });
     } catch {
       return json({ error: "Performance data is temporarily unavailable" }, 503);
     }
