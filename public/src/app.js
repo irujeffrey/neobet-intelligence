@@ -1081,7 +1081,25 @@
 
     panel.append(competition, teams, kickoff, decision, probability, back);
     target.replaceChildren(panel);
+    loadMatchContext(panel, fixture);
     if (fixture.sport === "football") loadExperimentalMatchForecast(panel, fixture, probability);
+  }
+
+  async function loadMatchContext(panel, fixture) {
+    const section = document.createElement("section");
+    section.className = "page-panel selected-match-context";
+    section.append(Object.assign(document.createElement("h3"), { textContent: "Verified match context" }));
+    const note = document.createElement("p"); note.className = "panel-copy"; note.textContent = "Loading source freshness, form, history, and model safeguards…"; section.append(note); panel.append(section);
+    try {
+      const response = await fetch(`/api/match-analysis?fixture_id=${encodeURIComponent(fixture.id)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Unavailable");
+      const result = await response.json();
+      const history = result.form_and_history || {};
+      note.textContent = `Source updated ${result.freshness?.source_updated_at || "unknown"} · ${result.freshness?.is_fresh ? "fresh" : "stale or unavailable"} · decision ${result.decision || "NO BET"}.`;
+      const facts = document.createElement("p"); facts.className = "panel-footnote";
+      facts.textContent = `Historical rows observed: ${(history.observed_rows || []).length} · head-to-head rows: ${(history.h2h_rows || []).length} · forecasts stored: ${(result.forecasts || []).length}. ${((result.no_bet_reasons || []).join(" "))}`;
+      section.append(facts);
+    } catch { note.textContent = "Verified match context is unavailable. The fixture remains NO BET and no missing history is inferred."; }
   }
 
   async function loadExperimentalMatchForecast(panel, fixture, probability) {

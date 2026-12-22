@@ -371,6 +371,42 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/match-analysis") {
+    const fixtureId = url.searchParams.get("fixture_id");
+    if (!fixtureId) return json({ error: "fixture_id is required" }, 400);
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    try {
+      const fixture = await env.DB.prepare(`SELECT f.id, f.sport, f.scheduled_at, f.status, f.home_score, f.away_score,
+        f.venue, f.data_quality, f.source_updated_at, c.name AS competition,
+        home.name AS home_team, away.name AS away_team
+        FROM fixtures f LEFT JOIN competitions c ON c.id = f.competition_id
+        JOIN teams home ON home.id = f.home_team_id JOIN teams away ON away.id = f.away_team_id
+        WHERE f.id = ? LIMIT 1`).bind(fixtureId).first();
+      if (!fixture) return json({ error: "Fixture not found" }, 404);
+      const historical = await env.DB.prepare(`SELECT match_date, home_team, away_team, home_goals, away_goals, competition_name, season
+        FROM historical_match_results WHERE home_team IN (?, ?) OR away_team IN (?, ?)
+        ORDER BY match_date DESC LIMIT 20`).bind(fixture.home_team, fixture.away_team, fixture.home_team, fixture.away_team).all();
+      const h2h = await env.DB.prepare(`SELECT match_date, home_team, away_team, home_goals, away_goals, competition_name, season
+        FROM historical_match_results WHERE (home_team = ? AND away_team = ?) OR (home_team = ? AND away_team = ?)
+        ORDER BY match_date DESC LIMIT 10`).bind(fixture.home_team, fixture.away_team, fixture.away_team, fixture.home_team).all();
+      const forecasts = await env.DB.prepare(`SELECT p.model_name, p.model_version, p.market, p.selection, p.decision, p.probability,
+        p.calibrated, p.data_quality, p.no_bet_reason, p.explanation, p.status, p.created_at
+        FROM predictions p WHERE p.fixture_id = ? ORDER BY p.created_at DESC`).bind(fixtureId).all();
+      const sourceTime = Date.parse(fixture.source_updated_at || "");
+      const sourceFresh = Number.isFinite(sourceTime) && sourceTime <= Date.now() && Date.now() - sourceTime <= 7 * 86400000;
+      const noBetReasons = [];
+      if (fixture.data_quality !== "good") noBetReasons.push("Fixture data quality is not good.");
+      if (!sourceFresh) noBetReasons.push("Fixture source data is missing or older than seven days.");
+      if (!forecasts.results?.length) noBetReasons.push("No stored forecast is available for this fixture.");
+      if (forecasts.results?.some((row) => Number(row.calibrated) !== 1)) noBetReasons.push("Stored forecasts are uncalibrated experimental output.");
+      return json({ generated_at: new Date().toISOString(), time_zone: "Africa/Lagos", fixture,
+        freshness: { source_updated_at: fixture.source_updated_at, fresh_within_days: 7, is_fresh: sourceFresh },
+        form_and_history: { observed_rows: historical.results || [], h2h_rows: h2h.results || [] },
+        forecasts: forecasts.results || [], decision: "NO BET", no_bet_reasons: noBetReasons.length ? noBetReasons : ["Experimental output is not an approved betting pick."],
+        safeguards: { football_market: fixture.sport === "football" ? "1X2 only" : "winner only where legally enabled", calibrated: false, approved_for_betting: false } });
+    } catch { return json({ error: "Match analysis is temporarily unavailable" }, 503); }
+  }
+
   if (url.pathname === "/api/basketball-shadow-lab") {
     if (env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE !== "approved") {
       return json({
