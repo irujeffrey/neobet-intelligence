@@ -146,6 +146,20 @@ async function api(request, env, url) {
     return json(health, health.overall_status === "UNAVAILABLE" ? 503 : 200);
   }
 
+  if (url.pathname === "/api/model-lab-predictions") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const platform = url.searchParams.get("platform");
+    const modelId = url.searchParams.get("model_id");
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+    if (!["NEOBET", "KAIRO"].includes(platform)) return json({ error: "platform must be NEOBET or KAIRO" }, 400);
+    if (!modelId || !/^[a-z0-9-]{8,120}$/.test(modelId)) return json({ error: "model_id is required and must be a model registry id" }, 400);
+    try {
+      const rows = await env.DB.prepare(`SELECT p.fixture_id, p.model_version_id, p.selection, p.probability, p.decision, p.status, p.calibrated, p.input_snapshot_ref, p.score_distribution_json, p.created_at
+        FROM predictions p WHERE p.platform = ? AND p.model_version_id = ? ORDER BY p.created_at DESC, p.fixture_id, p.selection LIMIT ?`).bind(platform, modelId, limit).all();
+      return json({ generated_at: new Date().toISOString(), platform, model_id: modelId, publication_status: "draft/no_bet/uncalibrated research records only", predictions: rows.results || [] });
+    } catch { return json({ error: "Independent model-lab prediction records are not available until migrations 0005-0007 are applied" }, 503); }
+  }
+
   if (url.pathname === "/api/model-labs") {
     if (!env.DB) return json({ error: "Database is not configured" }, 503);
     const requested = url.searchParams.get("platform");
