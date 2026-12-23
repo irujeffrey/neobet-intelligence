@@ -41,6 +41,28 @@ function bivariate(f) { return bivariateDistribution(f).probabilities; }
 const forestFeatures = (f) => [f.formDiff, f.goalDiff / 3, f.attackDiff, f.defenseDiff,
   f.home.pointsRate - f.away.pointsRate, f.drawRate];
 const outcomeIndex = (row) => Number(row.home_goals) > Number(row.away_goals) ? 0 : Number(row.home_goals) === Number(row.away_goals) ? 1 : 2;
+function fastForestFeatures(rows, index, homeTeam, awayTeam) {
+  const recent = rows.slice(Math.max(0, index - 60), index);
+  const stats = (team) => {
+    let matches = 0; let scored = 0; let conceded = 0; let points = 0;
+    for (const row of recent) {
+      if (row.home_team !== team && row.away_team !== team) continue;
+      const home = row.home_team === team;
+      const goalsFor = Number(home ? row.home_goals : row.away_goals);
+      const goalsAgainst = Number(home ? row.away_goals : row.home_goals);
+      matches += 1; scored += goalsFor; conceded += goalsAgainst;
+      points += goalsFor > goalsAgainst ? 3 : goalsFor === goalsAgainst ? 1 : 0;
+    }
+    return { matches, scored: matches ? scored / matches : 1.2, conceded: matches ? conceded / matches : 1.2,
+      pointsRate: matches ? points / (3 * matches) : 1 / 3 };
+  };
+  const home = stats(homeTeam); const away = stats(awayTeam);
+  const drawRate = recent.length ? recent.filter((row) => Number(row.home_goals) === Number(row.away_goals)).length / recent.length : 1 / 3;
+  return [home.pointsRate - away.pointsRate,
+    ((home.scored - home.conceded) - (away.scored - away.conceded)) / 3,
+    home.scored - away.scored, away.conceded - home.conceded,
+    home.pointsRate - away.pointsRate, drawRate];
+}
 const deterministicRandom = (seed) => {
   let state = seed >>> 0;
   return () => {
@@ -59,9 +81,7 @@ function forestTrainingRows(rows, targetDate) {
   const start = Math.max(1, history.length - 36);
   for (let index = start; index < history.length; index += 1) {
     const row = history[index];
-    const prior = history.slice(0, index);
-    const rowFeatures = features(prior, row.home_team, row.away_team, String(row.match_date).slice(0, 10));
-    if (rowFeatures.sample) examples.push({ x: forestFeatures(rowFeatures), y: outcomeIndex(row) });
+    if (index > 0) examples.push({ x: fastForestFeatures(history, index, row.home_team, row.away_team), y: outcomeIndex(row) });
   }
   return examples;
 }
