@@ -154,8 +154,9 @@ async function api(request, env, url) {
     if (!["NEOBET", "KAIRO"].includes(platform)) return json({ error: "platform must be NEOBET or KAIRO" }, 400);
     if (!modelId || !/^[a-z0-9-]{8,120}$/.test(modelId)) return json({ error: "model_id is required and must be a model registry id" }, 400);
     try {
-      const rows = await env.DB.prepare(`SELECT p.fixture_id, p.model_version_id, p.selection, p.probability, p.decision, p.status, p.calibrated, p.input_snapshot_ref, p.score_distribution_json, p.created_at
-        FROM predictions p WHERE p.platform = ? AND p.model_version_id = ? ORDER BY p.created_at DESC, p.fixture_id, p.selection LIMIT ?`).bind(platform, modelId, limit).all();
+      const rows = await env.DB.prepare(`SELECT p.fixture_id, p.model_version_id, p.selection, p.probability, p.decision, p.status, p.calibrated, p.input_snapshot_ref, COALESCE(p.score_distribution_json, s.score_distribution_json) AS score_distribution_json, p.created_at
+        FROM predictions p LEFT JOIN model_lab_score_distributions s ON s.platform = p.platform AND s.model_id = p.model_version_id AND s.fixture_id = p.fixture_id
+        WHERE p.platform = ? AND p.model_version_id = ? ORDER BY p.created_at DESC, p.fixture_id, p.selection LIMIT ?`).bind(platform, modelId, limit).all();
       return json({ generated_at: new Date().toISOString(), platform, model_id: modelId, publication_status: "draft/no_bet/uncalibrated research records only", predictions: rows.results || [] });
     } catch { return json({ error: "Independent model-lab prediction records are not available until migrations 0005-0007 are applied" }, 503); }
   }
