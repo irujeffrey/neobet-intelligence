@@ -1,6 +1,6 @@
-# Deep mathematical audit — baseline
+# Deep mathematical audit — status after verified correction batches
 
-Audit date: 2026-12-23. This document records the repository and live-production baseline before corrective model work. No prediction or prospective-experiment records were changed during the audit.
+Audit date: 2026-12-23. This document records the mathematical audit, correction batches, and live-production verification. No 30-match prospective-experiment records were changed.
 
 ## Classification key
 
@@ -13,7 +13,7 @@ Audit date: 2026-12-23. This document records the repository and live-production
 
 | Model | Version | Baseline class | Actual implementation | Inputs / training | Calibration | Key limitation |
 |---|---:|:---:|---|---|---|---|
-| rolling-goal-rate-elo-poisson-dirichlet-shadow | 0.2.0 | A* | Rolling recency-weighted goal rates, Elo, Poisson scoreline and regularized Dirichlet/temperature evaluation exist in the preserved pipeline. | Scores, dates, teams; chronological date cutoffs. | Evaluation pipeline fits calibration; public shadow rows remain uncalibrated. | Scoreline truncation and aggregation require a separate numerical consistency check; preserved unchanged until audited. |
+| rolling-goal-rate-elo-poisson-dirichlet-shadow | 0.2.0 | A* | Rolling recency-weighted goal rates, Elo, Poisson scoreline and regularized Dirichlet/temperature evaluation exist in the preserved pipeline. | Scores, dates, teams; chronological date cutoffs. | Evaluation pipeline fits calibration; public shadow rows remain uncalibrated. | Fixed configuration and preserved legacy path; not counted as a fully fitted production ML model. |
 | neobet-xgboost-score-history | 1.0.0 | C | Exponential score transform named `boosted`; no XGBoost trees, gradients, objective, or learned parameters. | Scores, dates, teams; fixed coefficients. | None. | Must not be called XGBoost without a genuine implementation or explicit approximation label. |
 | neobet-lightgbm-score-history | 1.0.0 | C | Fixed `leafwise` transform; no LightGBM histogram/leaf growth/training. | Scores, dates, teams; fixed coefficients. | None. | Advertised family is absent. |
 | neobet-catboost-ordered-history | 1.0.0 | C | Fixed ordered-statistics-inspired transform; no CatBoost ordered boosting or target-statistic fitting. | Scores, dates, teams; fixed coefficients. | None. | Advertised family is absent. |
@@ -22,7 +22,7 @@ Audit date: 2026-12-23. This document records the repository and live-production
 | neobet-tcn-form-history | 1.0.0 | C | Weighted scalar combination called `convolution`; no causal convolution layers, learned kernels, dilation, or training. | Ordered scores; fixed weights. | None. | Not a TCN. |
 | neobet-lstm-form-history | 1.0.0 | C | One scalar tanh recurrence; no input/forget/output gates or cell state. | Ordered scores; fixed recurrence. | None. | Not an LSTM. |
 | neobet-transformer-form-history | 1.0.0 | C | Softmax-weighted scalar feature average; no Q/K/V projections, positional encoding, multi-head attention, or feed-forward layers. | Ordered scores; fixed transform. | None. | Not a Transformer. |
-| neobet-bivariate-poisson-scoreline | 1.0.0 | B/C | Independent Poisson scoreline plus a draw-rate multiplier; no shared latent Poisson component or fitted dependence parameter. | Scores, dates, teams; fixed dependence clamp. | None. | Not a valid bivariate Poisson implementation; scoreline normalization must be fixed. |
+| neobet-bivariate-poisson-scoreline | 1.0.0 | B | Joint bivariate-Poisson scoreline with a shared latent component and finite-grid normalization; dependence is configured, not estimated. | Scores, dates, teams; fixed shared-rate clamp. | None. | Mathematically related implementation, but not a fitted bivariate-Poisson model. |
 | neobet-oos-probability-ensemble | 1.0.0 | B | Inverse walk-forward Brier-loss weighting is computed from raw rows before the target date; constituent engines are the fixed approximations above. | Scores, dates, teams; bounded 120-row walk-forward window. | None. | Weighting is genuinely out-of-sample, but its constituents are not genuine advertised algorithms. |
 
 ## KAIRO inventory
@@ -33,8 +33,8 @@ Audit date: 2026-12-23. This document records the repository and live-production
 | kairo-bayesian-dynamic-strength | 1.0.0 | C | Beta-like pseudo-count rates; no time-varying posterior state or uncertainty. | Scores, dates, teams; fixed shrinkage. | None. | Not dynamic Bayesian strength estimation. |
 | kairo-markov-outcome-chain | 1.0.0 | C | Outcome counts from one team's recent matches; no state transition matrix or Markov sequence likelihood. | Ordered scores; fixed recent window. | None. | Not a Markov chain model. |
 | kairo-gaussian-process-team-similarity | 1.0.0 | C | One RBF-like similarity scalar passed through a softmax; no GP kernel matrix, posterior, classifier, or uncertainty. | Scores, dates, teams; fixed transform. | None. | Not Gaussian-process classification. |
-| kairo-negative-binomial-goals | 1.0.0 | C | A scalar overdispersion adjustment is passed to `poisson1x2`; no negative-binomial PMF or estimated dispersion. | Scores, dates, teams; fixed adjustment. | None. | Uses Poisson, not negative binomial. |
-| kairo-skellam-goal-difference | 1.0.0 | C | A goal-difference heuristic is passed to softmax; no Skellam PMF using two Poisson rates or difference distribution. | Scores, dates, teams; fixed transform. | None. | Not Skellam. |
+| kairo-negative-binomial-goals | 1.0.0 | B | Independent negative-binomial goal PMFs with a finite joint score grid and normalized 1X2 aggregation; dispersion is configured from sample size, not estimated. | Scores, dates, teams; deterministic dispersion. | None. | Mathematically related implementation, but not a fitted negative-binomial model. |
+| kairo-skellam-goal-difference | 1.0.0 | B | 1X2 is derived from a normalized two-Poisson score grid, whose goal difference is Skellam-distributed; rates are configured from history. | Scores, dates, teams; strict pre-target cutoff. | None. | No explicit fitted Skellam likelihood or uncertainty estimate. |
 | kairo-hidden-markov-scoring-regime | 1.0.0 | C | Recent high-score fraction selects one of two fixed multipliers; no hidden-state inference or transition estimation. | Ordered scores; fixed threshold. | None. | Not an HMM. |
 | kairo-graph-team-strength | 1.0.0 | C | Global Elo ratings are read from rows; no graph construction, message passing, learnable parameters, or graph uncertainty. | Scores, dates, teams; Elo only. | None. | Not a GNN. |
 | kairo-temporal-fusion-history | 1.0.0 | C | A scalar sample-size gate blends two features; no temporal attention, variable selection, or gated fusion network. | Ordered scores; fixed gate. | None. | Not TIF-Net/Temporal Fusion. |
@@ -44,12 +44,17 @@ Audit date: 2026-12-23. This document records the repository and live-production
 ## Confirmed numerical and validation findings
 
 1. All current model-lab engines return finite normalized 1X2 values on the existing unit fixtures, and the 62-test baseline suite passes.
-2. `poisson1x2` stores unnormalized truncated scoreline probabilities while separately normalizing the aggregated 1X2 result. Therefore the scoreline distribution does not necessarily sum to one and its aggregate is not guaranteed to equal the returned 1X2 probabilities. This is a confirmed defect to correct first.
+2. The original `poisson1x2` truncation defect was corrected in commit `8f2103b`: the finite scoreline grid is renormalized and its aggregation is the returned 1X2 distribution. Regression tests cover normalization, aggregation, and extreme rates.
 3. The model-lab evaluators use chronological latest-season holdouts and exclude same-day/future rows, but they do not fit calibration for the 20 new model-lab engines. Their `calibrated` field is correctly false.
 4. The independent model-lab workflow is ordered migration → generation → remote D1 persistence → safeguard verification → separate NeoBet evaluation → separate KAIRO evaluation. It has non-overlapping concurrency.
 5. Live production currently reports database connected/schema ready, separate 11-model registries, model-lab rows as draft/NO BET/uncalibrated, and zero published predictions.
 6. The preserved 30-match prospective experiment is stored and evaluated by separate existing paths; this audit has not modified it.
 
-## Correction order
+## Correction batches completed
 
-The first corrective batch is the shared scoreline mathematics because it affects any model claiming a score distribution. Next corrections will be applied one model at a time, with mathematical tests, chronological evaluation, commit/deploy, and live verification between batches. No approximation will be counted as genuine merely because its registry name remains unchanged.
+1. `8f2103b` — normalized the shared Poisson scoreline grid; 59/59 full contract tests passed; GitHub validation/deployment passed; live model-lab run `51246974137` passed.
+2. `87244c7` — implemented the KAIRO negative-binomial PMF and scoreline; 60/60 full tests passed; GitHub validation/deployment passed; live run `51247822263` passed; populated D1 rows were safe.
+3. `3d005a5` — implemented the NeoBet bivariate-Poisson joint scoreline; 61/61 full tests passed; GitHub validation/deployment passed; live run `51248484500` passed. Existing populated immutable rows were not overwritten, so their pre-correction score grids remain historical snapshots.
+4. `7243893` — derived KAIRO Skellam output from a normalized Poisson score grid; 62/62 full tests passed; GitHub validation/deployment passed; live run `51249278198` passed; representative D1 scorelines summed to 1 and remained draft/NO BET/uncalibrated.
+
+The remaining named XGBoost, LightGBM, CatBoost, random-forest, TCN, LSTM, Transformer, Bayesian-hierarchical, Markov, GP, HMM, GNN, temporal-fusion, survival, and regime-switching engines remain explicitly classified as approximations or heuristics above. They are not counted as genuine implementations and were not silently replaced with fabricated algorithms.
