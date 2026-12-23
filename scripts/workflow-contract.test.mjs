@@ -52,6 +52,7 @@ test("historical imports avoid the high-read upsert path", () => {
 test("code-only deployments skip the remote migration read while manual dispatch can apply migrations", () => {
   assert.match(deployWorkflow, /name: Detect migration changes/);
   assert.match(deployWorkflow, /git diff --quiet.*migrations/);
+  assert.match(deployWorkflow, /fetch-depth:\s*0/);
   assert.match(deployWorkflow, /if: steps\.migrations\.outputs\.changed == 'true'/);
   assert.match(deployWorkflow, /github\.event_name.*workflow_dispatch/);
 });
