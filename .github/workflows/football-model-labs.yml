@@ -75,6 +75,14 @@ jobs:
           name: neobet-independent-model-lab-evaluation-${{ github.run_id }}
           path: ${{ runner.temp }}/neobet-model-lab-evaluation.json
           if-no-files-found: error
+      - name: Prepare NeoBet evaluation persistence
+        run: node scripts/persist-model-lab-evaluations.mjs NEOBET
+      - name: Persist NeoBet evaluation metrics
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/neobet-model-lab-evaluations.sql
       - name: Evaluate KAIRO independently
         run: node scripts/evaluate-kairo-model-lab.mjs
         env:
@@ -87,6 +95,14 @@ jobs:
           name: kairo-independent-model-lab-evaluation-${{ github.run_id }}
           path: ${{ runner.temp }}/kairo-model-lab-evaluation.json
           if-no-files-found: error
+      - name: Prepare KAIRO evaluation persistence
+        run: node scripts/persist-model-lab-evaluations.mjs KAIRO
+      - name: Persist KAIRO evaluation metrics
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/kairo-model-lab-evaluations.sql
       - name: Summarize independent model-lab outcome
         if: always()
         run: |

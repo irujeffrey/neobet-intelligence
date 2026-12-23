@@ -155,10 +155,14 @@ async function api(request, env, url) {
       const result = {};
       for (const platform of platforms) {
         const table = platform === "NEOBET" ? "neobet_model_registry" : "kairo_model_registry";
-        const rows = await env.DB.prepare(`SELECT id, model_name, version, family, requirements, status, created_at FROM ${table} ORDER BY id`).all();
+        const rows = await env.DB.prepare(`SELECT r.id, r.model_name, r.version, r.family, r.requirements, r.status, r.created_at,
+          e.sample_size, e.accuracy, e.brier, e.log_loss, e.ece, e.eligible_competitions, e.skipped_competitions, e.by_outcome_json, e.generated_at AS evaluation_generated_at
+          FROM ${table} r LEFT JOIN model_lab_evaluations e ON e.platform = ? AND e.model_id = r.id
+          AND e.generated_at = (SELECT MAX(e2.generated_at) FROM model_lab_evaluations e2 WHERE e2.platform = ? AND e2.model_id = r.id)
+          ORDER BY r.id`).bind(platform, platform).all();
         result[platform] = rows.results || [];
       }
-      return json({ generated_at: new Date().toISOString(), publication_status: "research registry only; all models remain draft, NO BET, and uncalibrated", registries: result });
+      return json({ generated_at: new Date().toISOString(), publication_status: "research registry only; all models remain draft, NO BET, and uncalibrated", metrics_status: "latest chronological holdout evaluation when available", registries: result });
     } catch { return json({ error: "Independent model registries are not available until migration 0005 is applied" }, 503); }
   }
 
