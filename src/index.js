@@ -14,6 +14,29 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
 };
 
+// Mathematical audit metadata is intentionally kept separate from model
+// performance rows. It prevents a registry name from implying a genuine
+// algorithm when the implementation is only an approximation.
+const MODEL_AUDIT = {
+  NEOBET: {
+    A: ["football-elo-poisson-dirichlet-shadow-0-2-0", "neobet-random-forest-history-1-0-0"],
+    B: ["neobet-xgboost-score-history-1-0-0", "neobet-bivariate-poisson-scoreline-1-0-0", "neobet-oos-probability-ensemble-1-0-0"],
+  },
+  KAIRO: {
+    A: ["kairo-dixon-coles-elo-challenger-1-0-1"],
+    B: ["kairo-negative-binomial-goals-1-0-0", "kairo-skellam-goal-difference-1-0-0"],
+  },
+};
+function auditMetadata(platform, id) {
+  const groups = MODEL_AUDIT[platform] || {};
+  const auditClass = Object.entries(groups).find(([, ids]) => ids.includes(id))?.[0] || "C";
+  return {
+    audit_class: auditClass,
+    implementation_status: auditClass === "A" ? "implemented" : auditClass === "B" ? "implemented approximation" : "heuristic approximation",
+    calibration_status: id === "football-elo-poisson-dirichlet-shadow-0-2-0" ? "evaluation-only; shadow rows uncalibrated" : "uncalibrated",
+  };
+}
+
 function withSecurityHeaders(response) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
@@ -175,7 +198,7 @@ async function api(request, env, url) {
           FROM ${table} r LEFT JOIN model_lab_evaluations e ON e.platform = ? AND e.model_id = r.id
           AND e.generated_at = (SELECT MAX(e2.generated_at) FROM model_lab_evaluations e2 WHERE e2.platform = ? AND e2.model_id = r.id)
           ORDER BY r.id`).bind(platform, platform).all();
-        result[platform] = rows.results || [];
+        result[platform] = (rows.results || []).map((row) => ({ ...row, ...auditMetadata(platform, row.id) }));
       }
       return json({ generated_at: new Date().toISOString(), publication_status: "research registry only; all models remain draft, NO BET, and uncalibrated", metrics_status: "latest chronological holdout evaluation when available", registries: result });
     } catch { return json({ error: "Independent model registries are not available until migration 0005 is applied" }, 503); }

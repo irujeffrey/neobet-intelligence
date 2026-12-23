@@ -21,6 +21,9 @@ test("platform registries and prediction rows are structurally separated", () =>
   assert.match(migration, /model_lab_score_distributions/);
   assert.match(worker, /accuracy/);
   assert.match(worker, /eligible_competitions/);
+  assert.match(worker, /audit_class/);
+  assert.match(worker, /implementation_status/);
+  assert.match(worker, /heuristic approximation/);
   assert.match(worker, /NEOBET.*KAIRO|KAIRO.*NEOBET/);
   assert.match(workflow, /generate-neobet-model-lab-predictions\.mjs/);
   assert.match(workflow, /generate-kairo-model-lab-predictions\.mjs/);
