@@ -97,3 +97,19 @@ test("KAIRO negative-binomial engine returns a normalized overdispersed scorelin
   }
   assert.ok(result.scoreline.some((row) => row.home === 8 && row.away === 0 && row.probability > 0));
 });
+
+test("NeoBet bivariate-Poisson engine returns a normalized correlated scoreline", () => {
+  const model = NEOBET_MODELS.find((entry) => entry.name === "neobet-bivariate-poisson-scoreline");
+  const result = predictNeoBet(model, rows, "A", "B", "2024-02-10");
+  const total = result.scoreline.reduce((sum, row) => sum + row.probability, 0);
+  assert.ok(Math.abs(total - 1) < 1e-12);
+  const aggregated = { home: 0, draw: 0, away: 0 };
+  for (const row of result.scoreline) {
+    if (row.home > row.away) aggregated.home += row.probability;
+    else if (row.home === row.away) aggregated.draw += row.probability;
+    else aggregated.away += row.probability;
+  }
+  for (const outcome of ["home", "draw", "away"]) {
+    assert.ok(Math.abs(aggregated[outcome] - result.probabilities[outcome]) < 1e-12);
+  }
+});

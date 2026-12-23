@@ -12,7 +12,32 @@ function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); ret
 function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.defenseDiff]; const conv = seq.slice(0, 2).reduce((s, v, i) => s + v * [0.7, 0.3][i], 0) + seq.slice(2).reduce((s, v) => s + v * 0.15, 0); return score(f, conv + 0.3, f.drawRate - Math.abs(conv) * 0.2, -conv); }
 function recurrent(f) { let state = 0; for (const value of [f.formDiff, f.goalDiff / 3, f.attackDiff / 2, f.defenseDiff / 2]) state = Math.tanh(0.65 * state + 0.35 * value); return score(f, state + 0.25, f.drawRate - Math.abs(state) * 0.2, -state); }
 function attention(f) { const values = [f.formDiff, f.goalDiff / 2, f.attackDiff, f.defenseDiff]; const weights = values.map((v) => Math.exp(v)); const sum = weights.reduce((a, b) => a + b, 0); const context = values.reduce((s, v, i) => s + v * weights[i], 0) / sum; return score(f, context + 0.2, f.drawRate, -context); }
-function bivariate(f) { const result = poisson1x2(Math.max(0.2, base(f).home), Math.max(0.2, base(f).away)); const correlation = Math.min(0.08, Math.max(-0.08, f.drawRate - 1 / 3)); return normalize([result.probabilities.home * (1 - correlation), result.probabilities.draw * (1 + correlation), result.probabilities.away * (1 - correlation)]); }
+function bivariateDistribution(f, maxGoals = 8) {
+  const lambdaHome = Math.max(0.2, base(f).home);
+  const lambdaAway = Math.max(0.2, base(f).away);
+  const shared = Math.min(0.25, 0.08 + Math.abs(f.drawRate - 1 / 3) * 0.5);
+  const factorial = (n) => n < 2 ? 1 : Array.from({ length: n }, (_, i) => i + 1).reduce((a, b) => a * b, 1);
+  const raw = [];
+  for (let home = 0; home <= maxGoals; home += 1) for (let away = 0; away <= maxGoals; away += 1) {
+    let sum = 0;
+    for (let common = 0; common <= Math.min(home, away); common += 1) {
+      sum += (lambdaHome ** (home - common) / factorial(home - common))
+        * (lambdaAway ** (away - common) / factorial(away - common))
+        * (shared ** common / factorial(common));
+    }
+    raw.push({ home, away, probability: Math.exp(-(lambdaHome + lambdaAway + shared)) * sum });
+  }
+  const mass = raw.reduce((sum, row) => sum + row.probability, 0);
+  const scoreline = raw.map((row) => ({ ...row, probability: row.probability / mass }));
+  const buckets = [0, 0, 0];
+  for (const row of scoreline) {
+    if (row.home > row.away) buckets[0] += row.probability;
+    else if (row.home === row.away) buckets[1] += row.probability;
+    else buckets[2] += row.probability;
+  }
+  return { probabilities: normalize(buckets), scoreline };
+}
+function bivariate(f) { return bivariateDistribution(f).probabilities; }
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
 export const OOS_VALIDATION_WINDOW = 120;
@@ -55,5 +80,5 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
   const probabilities = index === 9 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
-  return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? poisson1x2(base(f).home, base(f).away).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
