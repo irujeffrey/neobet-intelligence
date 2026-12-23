@@ -11,7 +11,12 @@ function leafwise(f, rows = [], targetDate = "") {
   for (const round of trees) for (let outcome = 0; outcome < 3; outcome += 1) logits[outcome] += 0.15 * leafwisePrediction(round[outcome], vector);
   return normalize(softmaxLogits(logits));
 }
-function ordered(f) { return score(f, 1.1 * (f.home.pointsRate - 0.5) + 0.2 * f.home.scored, -0.7 * Math.abs(f.formDiff) + 0.8 * f.drawRate, 1.1 * (f.away.pointsRate - 0.5) + 0.2 * f.away.scored); }
+function ordered(f, rows = [], targetDate = "") {
+  const model = trainOrderedModel(rows, targetDate);
+  if (!model) return normalize([1, 1, 1]);
+  const vector = orderedVector(model.counts, f.homeTeam, f.awayTeam); const logits = model.weights.map((weights) => weights.reduce((sum, value, index) => sum + value * vector[index], 0));
+  return normalize(softmaxLogits(logits));
+}
 function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
 function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.defenseDiff]; const conv = seq.slice(0, 2).reduce((s, v, i) => s + v * [0.7, 0.3][i], 0) + seq.slice(2).reduce((s, v) => s + v * 0.15, 0); return score(f, conv + 0.3, f.drawRate - Math.abs(conv) * 0.2, -conv); }
 function recurrent(f) { let state = 0; for (const value of [f.formDiff, f.goalDiff / 3, f.attackDiff / 2, f.defenseDiff / 2]) state = Math.tanh(0.65 * state + 0.35 * value); return score(f, state + 0.25, f.drawRate - Math.abs(state) * 0.2, -state); }
@@ -267,6 +272,43 @@ function trainLeafwiseModel(rows, targetDate) {
   byCutoff.set(cutoff, trees);
   return trees;
 }
+function orderedTeamVector(counts, homeTeam, awayTeam) {
+  const get = (team) => {
+    const values = counts.get(team) || [1, 1, 1]; const total = values.reduce((sum, value) => sum + value, 0);
+    return values.map((value) => value / total);
+  };
+  const home = get(homeTeam); const away = get(awayTeam);
+  return [...home, away[2], away[1], away[0], 1];
+}
+function orderedVector(counts, homeTeam, awayTeam) { return orderedTeamVector(counts, homeTeam, awayTeam); }
+const orderedModelCache = new WeakMap();
+function trainOrderedModel(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  let byCutoff = orderedModelCache.get(rows);
+  if (!byCutoff) { byCutoff = new Map(); orderedModelCache.set(rows, byCutoff); }
+  if (byCutoff.has(cutoff)) return byCutoff.get(cutoff);
+  const history = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff).sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  if (!history.length) { byCutoff.set(cutoff, null); return null; }
+  const counts = new Map(); const samples = []; const start = Math.max(0, history.length - 24);
+  const get = (team) => counts.get(team) || [1, 1, 1];
+  for (let index = 0; index < history.length; index += 1) {
+    const row = history[index];
+    const vector = orderedTeamVector(counts, row.home_team, row.away_team);
+    if (index >= start) samples.push({ x: vector, y: outcomeIndex(row) });
+    const homeValues = get(row.home_team); const awayValues = get(row.away_team); const result = outcomeIndex(row);
+    homeValues[result] += 1; awayValues[2 - result] += 1;
+    counts.set(row.home_team, homeValues); counts.set(row.away_team, awayValues);
+  }
+  const weights = Array.from({ length: 3 }, () => Array(7).fill(0));
+  for (let epoch = 0; epoch < 30; epoch += 1) for (const sample of samples) {
+    const probabilities = softmaxLogits(weights.map((row) => row.reduce((sum, value, index) => sum + value * sample.x[index], 0)));
+    for (let result = 0; result < 3; result += 1) {
+      const residual = (sample.y === result ? 1 : 0) - probabilities[result];
+      for (let feature = 0; feature < 7; feature += 1) weights[result][feature] += 0.04 * residual * sample.x[feature];
+    }
+  }
+  const model = { weights, counts }; byCutoff.set(cutoff, model); return model;
+}
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
 export const OOS_VALIDATION_WINDOW = 120;
@@ -308,6 +350,6 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 9 || index === 0 || index === 1 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
+  const probabilities = index === 9 || index === 0 || index === 1 || index === 2 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }

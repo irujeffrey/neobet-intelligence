@@ -20,7 +20,7 @@ const JSON_HEADERS = {
 const MODEL_AUDIT = {
   NEOBET: {
     A: ["football-elo-poisson-dirichlet-shadow-0-2-0", "neobet-random-forest-history-1-0-0"],
-    B: ["neobet-xgboost-score-history-1-0-0", "neobet-lightgbm-score-history-1-0-0", "neobet-bivariate-poisson-scoreline-1-0-0", "neobet-oos-probability-ensemble-1-0-0"],
+    B: ["neobet-xgboost-score-history-1-0-0", "neobet-lightgbm-score-history-1-0-0", "neobet-catboost-ordered-history-1-0-0", "neobet-bivariate-poisson-scoreline-1-0-0", "neobet-oos-probability-ensemble-1-0-0"],
   },
   KAIRO: {
     A: ["kairo-dixon-coles-elo-challenger-1-0-1"],
