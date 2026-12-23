@@ -177,12 +177,12 @@ function trainBoostedModel(rows, targetDate) {
   let byCutoff = boostedModelCache.get(rows);
   if (!byCutoff) { byCutoff = new Map(); boostedModelCache.set(rows, byCutoff); }
   if (byCutoff.has(cutoff)) return byCutoff.get(cutoff);
-  const samples = forestTrainingRows(rows, cutoff);
+  const samples = forestTrainingRows(rows, cutoff).slice(-24);
   if (!samples.length) { byCutoff.set(cutoff, []); return []; }
   const random = deterministicRandom(samples.length * 2246822519 + cutoff.length);
   const logits = samples.map(() => [0, 0, 0]);
   const trees = [];
-  for (let round = 0; round < 10; round += 1) {
+  for (let round = 0; round < 4; round += 1) {
     const probabilities = logits.map(softmaxLogits);
     const roundTrees = [];
     for (let outcome = 0; outcome < 3; outcome += 1) {
