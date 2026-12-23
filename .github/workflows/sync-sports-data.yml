@@ -3,7 +3,8 @@ name: Sync NeoBet sports data
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 4 * * *"
+    # 00:00 Africa/Lagos (UTC+1).
+    - cron: "0 23 * * *"
 
 permissions:
   contents: read

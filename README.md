@@ -6,7 +6,7 @@ Responsive, zero-dependency website foundation for transparent football and bask
 
 No local preview or test command is required. GitHub Actions checks JavaScript syntax and confirms the homepage, stylesheet, and JavaScript asset respond. Provider sync and remote D1 import also run on GitHub-hosted runners.
 
-The historical football-results workflow refreshes OpenFootball results daily at 05:00 Lagos time (04:00 UTC). One guarded GitHub Actions pipeline imports and verifies remote D1 history, evaluates every discovered competition, generates shadow forecasts, persists them, and verifies that every resulting row is draft, NO BET, and uncalibrated. Evaluation remains private and never publishes picks or removes NO BET safeguards.
+The historical football-results workflow refreshes OpenFootball results daily at 00:00 Lagos time (23:00 UTC on the previous day). One guarded GitHub Actions pipeline imports and verifies remote D1 history, evaluates every discovered competition, generates shadow forecasts, persists them, and verifies that every resulting row is draft, NO BET, and uncalibrated. Evaluation remains private and never publishes picks or removes NO BET safeguards.
 
 ## Basketball cross-season evaluation
 

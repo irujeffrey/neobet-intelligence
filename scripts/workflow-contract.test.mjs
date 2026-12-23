@@ -9,8 +9,8 @@ const historyImporter = fs.readFileSync("scripts/import-football-history.mjs", "
 const deployWorkflow = fs.readFileSync(".github/workflows/deploy.yml", "utf8");
 const indexOf = (text) => workflow.indexOf(text);
 
-test("historical workflow runs at 05:00 Africa/Lagos and does not overlap", () => {
-  assert.match(workflow, /cron:\s*["']?0 4 \* \* \*["']?/);
+test("historical workflow runs at 00:00 Africa/Lagos and does not overlap", () => {
+  assert.match(workflow, /cron:\s*["']?0 23 \* \* \*["']?/);
   assert.match(workflow, /cancel-in-progress:\s*false/);
   assert.match(workflow, /group:\s*neobet-football-pipeline/);
   assert.match(workflow, /scripts\/import-football-history\.mjs/);

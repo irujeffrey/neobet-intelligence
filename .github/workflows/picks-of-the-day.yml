@@ -2,6 +2,9 @@ name: Create NeoBet Picks of the Day
 
 on:
   workflow_dispatch:
+  schedule:
+    # 04:00 Africa/Lagos (UTC+1).
+    - cron: "0 3 * * *"
   workflow_run:
     workflows: ["Sync NeoBet sports data"]
     types: [completed]

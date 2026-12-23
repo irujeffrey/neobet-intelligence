@@ -18,12 +18,13 @@
 - Shadow generation triggers a GitHub review workflow that scores finished forecasts separately by league with accuracy, Brier score, log loss, and calibration bins.
 - Shadow review reports each league's own settled-match count and provisional/ongoing monitoring state; reaching the 100-match monitoring threshold is not publication approval.
 - A public Model Lab endpoint and Best Picks display eligible daily football model forecasts and settled forecast metrics as unverified output with NO BET labels; the public predictions API remains limited to approved, published records.
-- The OpenFootball history pipeline refreshes daily at 05:00 Lagos time (04:00 UTC). A single non-overlapping run imports and verifies remote D1 history, evaluates every discovered competition, generates shadow forecasts, persists them, and verifies draft/NO BET/uncalibrated safeguards.
+- The OpenFootball history pipeline refreshes daily at 00:00 Lagos time (23:00 UTC on the previous day). A single non-overlapping run imports and verifies remote D1 history, evaluates every discovered competition, generates shadow forecasts, persists them, and verifies draft/NO BET/uncalibrated safeguards.
 - Football shadow model v0.2.0 now blends recency-weighted goal-rate Poisson with a time-ordered Elo signal and recalibrates the combined probabilities; it is still shadow-only and uses no lineups, injuries, odds, or post-kickoff information.
 - Daily football model forecasts appear directly on Best Picks and can also be opened in Model Lab. Eligible cards show the leading outcome and probabilities with UNVERIFIED · NO BET status; these are not approved betting picks.
 - Public experimental estimates are hidden unless the forecast is complete and pre-kickoff, fixture quality is `good`, and the provider source timestamp is no more than seven days old. Competitions without an eligible model and any stale/poor-quality fixture remain NO BET.
 - Model Lab is scoped to today's remaining fixtures in the visitor's local timezone and lists every competition present in the daily football feed; it shows the highest-probability experimental model lean when a forecast exists, with a grey NO BET badge. Forecast models run only for configured leagues with three consecutive complete calibration seasons; other competitions remain visible as NO BET.
-- The provider sync is scheduled daily at 04:00 UTC (05:00 Lagos time); successful sync triggers shadow forecast generation and its review workflow.
+- The provider sync is scheduled daily at 23:00 UTC (00:00 Lagos time); successful sync triggers shadow forecast generation and its review workflow.
+- Picks of the Day is guaranteed by a 03:00 UTC (04:00 Lagos time) schedule, with an earlier successful-sync trigger retained as a fallback; the immutable daily record prevents duplicate snapshots.
 - The dynamic multi-competition historical importer and league-by-league evaluator are committed and run in the daily OpenFootball pipeline. The latest KAIRO evaluation read 50,933 valid historical result rows across 21 discovered competitions; 13 had sufficient complete double round-robin seasons for holdout evaluation and 8 were correctly reported as insufficient.
 - Provider sync prepared for football-data.org football fixtures/results and API Ninjas NBA/WNBA schedules/results.
 - Provider credentials are read only by the GitHub Actions sync job and are never put in the browser or Worker.
@@ -41,7 +42,7 @@
 
 ## Operational status and next steps
 
-- The multi-competition historical import, league evaluation, shadow forecast generation, and verification run from the scheduled GitHub Actions pipeline at 05:00 Lagos time.
+- The multi-competition historical import, league evaluation, shadow forecast generation, and verification run from the scheduled GitHub Actions pipeline at 00:00 Lagos time.
 - The KAIRO challenger evaluation runs manually or automatically when challenger code changes. Its football and NBA holdout findings are documented in `MODEL_EVALUATION.md`.
 - Main-branch website changes pass the **Validate NeoBet website** workflow before the serialized Cloudflare deployment workflow publishes them.
 - Keep approved betting picks disabled. Current football model forecasts may appear as UNVERIFIED · NO BET; the public predictions API remains limited to approved, published records.

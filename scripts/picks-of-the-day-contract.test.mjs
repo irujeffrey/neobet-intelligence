@@ -44,10 +44,10 @@ test("homepage and navigation expose a feature separate from Best Picks", () => 
 });
 
 test("scheduled workflow runs after successful sync and verifies the saved snapshot", () => {
+  assert.match(workflow, /cron:\s*["']?0 3 \* \* \*["']?/);
   assert.match(workflow, /workflow_run:/);
   assert.match(workflow, /Sync NeoBet sports data/);
   assert.match(workflow, /d1 migrations apply neobet-intelligence-db --remote/);
   assert.match(workflow, /generate-football-shadow-predictions\.mjs/);
   assert.match(workflow, /verify-daily-pick\.mjs/);
-  assert.doesNotMatch(workflow, /schedule:/);
 });

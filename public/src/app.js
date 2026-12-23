@@ -12,6 +12,7 @@
     { key: "low", label: "Low", min: 0.5, max: 0.6, color: "#ef9147" },
     { key: "very-low", label: "Very Low", min: 0, max: 0.5, color: "#e26362" },
   ];
+  const TIME_ZONE = "Africa/Lagos";
 
   /**
    * Returns display certainty only for calibrated predictions that pass quality gates.
@@ -48,9 +49,9 @@
   const pageNames = { home: "Overview", football: "Football centre", kairo: "KAIRO forecasts", basketball: "Basketball centre", picks: "Best picks", "picks-of-the-day": "Picks of the Day", performance: "Performance", "model-lab": "Model Lab", audit: "Prediction audit", "match-analysis": "Match analysis", methodology: "Methodology", responsible: "Responsible use", privacy: "Privacy", terms: "Terms", admin: "System status" };
   function refreshOverviewClock() {
     const now = new Date();
-    const dateText = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(now).toUpperCase();
-    const clockText = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(now);
-    const hour = now.getHours();
+    const dateText = new Intl.DateTimeFormat("en-NG", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: TIME_ZONE }).format(now).toUpperCase();
+    const clockText = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: TIME_ZONE, timeZoneName: "short" }).format(now);
+    const hour = Number(new Intl.DateTimeFormat("en-NG", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).format(now));
     const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
     document.querySelectorAll("[data-overview-date]").forEach((element) => { element.textContent = dateText; });
     document.querySelectorAll("[data-overview-clock]").forEach((element) => { element.textContent = clockText; });
@@ -389,7 +390,7 @@
       target.replaceChildren();
       const updated = document.createElement("p");
       updated.className = "panel-footnote shadow-updated";
-      updated.textContent = `Today’s local match window · Results calculated ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.generated_at))}`;
+      updated.textContent = `Today’s local match window · Results calculated ${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(result.generated_at))} WAT`;
       target.append(updated);
       const leagues = Array.isArray(result.leagues) ? result.leagues : [];
       if (!leagues.length) {
@@ -461,7 +462,7 @@
             const date = document.createElement("time");
             date.dateTime = match.scheduled_at;
             date.textContent = Number.isFinite(Date.parse(match.scheduled_at))
-              ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(match.scheduled_at))
+              ? `${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(match.scheduled_at))} WAT`
               : "Kickoff unavailable";
             const forecastCopy = document.createElement("div");
             forecastCopy.className = "shadow-forecast-copy";
@@ -561,7 +562,7 @@
         teams.textContent = `${match.home_team || "Home"} vs ${match.away_team || "Away"}`;
         const time = document.createElement("time");
         time.dateTime = match.scheduled_at;
-        time.textContent = `${match.competition || "Football"} · ${Number.isFinite(Date.parse(match.scheduled_at)) ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(match.scheduled_at)) : "Kickoff unavailable"}`;
+        time.textContent = `${match.competition || "Football"} · ${Number.isFinite(Date.parse(match.scheduled_at)) ? `${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(match.scheduled_at))} WAT` : "Kickoff unavailable"}`;
         const copy = document.createElement("div");
         copy.className = "shadow-forecast-copy";
         const forecast = document.createElement("p");
@@ -694,7 +695,7 @@
         const time = document.createElement("time");
         time.dateTime = match.scheduled_at;
         time.textContent = Number.isFinite(Date.parse(match.scheduled_at))
-          ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(match.scheduled_at))
+          ? `${new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(new Date(match.scheduled_at))} WAT`
           : "Tip-off unavailable";
         const estimate = document.createElement("p");
         estimate.className = "shadow-model-pick";
@@ -758,9 +759,9 @@
         return;
       }
 
-      const formatter = new Intl.DateTimeFormat(undefined, {
+      const formatter = new Intl.DateTimeFormat("en-NG", {
         weekday: "short", year: "numeric", month: "short", day: "numeric",
-        hour: "numeric", minute: "2-digit", timeZoneName: "short",
+        hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE, timeZoneName: "short",
       });
       const cards = document.createDocumentFragment();
       fixtures.forEach((fixture) => {
@@ -1088,9 +1089,9 @@
     const kickoff = document.createElement("time");
     kickoff.className = "selected-match-kickoff";
     kickoff.dateTime = fixture.scheduled_at;
-    kickoff.textContent = new Intl.DateTimeFormat(undefined, {
+    kickoff.textContent = new Intl.DateTimeFormat("en-NG", {
       weekday: "long", year: "numeric", month: "long", day: "numeric",
-      hour: "numeric", minute: "2-digit", timeZoneName: "short",
+      hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE, timeZoneName: "short",
     }).format(new Date(fixture.scheduled_at));
 
     const certainty = window.NeoBet.getCertainty({
