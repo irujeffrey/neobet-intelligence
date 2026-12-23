@@ -101,19 +101,32 @@ function forestLeaf(tree, vector) {
   if (tree.counts) return tree.counts;
   return forestLeaf(vector[tree.feature] <= tree.threshold ? tree.left : tree.right, vector);
 }
-function forest(f, rows = [], targetDate = "") {
-  const examples = forestTrainingRows(rows, targetDate);
-  if (!examples.length) return normalize([1, 1, 1]);
-  const random = deterministicRandom(examples.length * 2654435761 + targetDate.length);
-  const predictions = [];
-  const vector = forestFeatures(f);
+const forestModelCache = new WeakMap();
+function trainedForest(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  let byCutoff = forestModelCache.get(rows);
+  if (!byCutoff) { byCutoff = new Map(); forestModelCache.set(rows, byCutoff); }
+  if (byCutoff.has(cutoff)) return byCutoff.get(cutoff);
+  const examples = forestTrainingRows(rows, cutoff);
+  if (!examples.length) { byCutoff.set(cutoff, []); return []; }
+  const random = deterministicRandom(examples.length * 2654435761 + cutoff.length);
+  const trees = [];
   for (let treeIndex = 0; treeIndex < 8; treeIndex += 1) {
     const bootstrap = Array.from({ length: examples.length }, () => examples[Math.floor(random() * examples.length)]);
-    const tree = trainForestTree(bootstrap, random);
+    trees.push(trainForestTree(bootstrap, random));
+  }
+  byCutoff.set(cutoff, trees);
+  return trees;
+}
+function forest(f, rows = [], targetDate = "") {
+  const trees = trainedForest(rows, targetDate);
+  if (!trees.length) return normalize([1, 1, 1]);
+  const vector = forestFeatures(f);
+  const predictions = trees.map((tree) => {
     const counts = forestLeaf(tree, vector);
     const total = counts.reduce((sum, value) => sum + value, 0);
-    predictions.push(counts.map((value) => (value + 1) / (total + 3)));
-  }
+    return counts.map((value) => (value + 1) / (total + 3));
+  });
   return normalize([0, 1, 2].map((index) => predictions.reduce((sum, values) => sum + values[index], 0) / predictions.length));
 }
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
