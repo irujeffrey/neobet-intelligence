@@ -5,7 +5,34 @@ const soft = (home, draw, away) => normalize([Math.exp(home), Math.exp(draw), Ma
 function bayesian(f) { const h = (f.home.wins + 1) / (f.home.matches + 3); const a = (f.away.wins + 1) / (f.away.matches + 3); return soft(1.4 * (h - a) + 0.2, 1.1 * f.drawRate, 1.4 * (a - h)); }
 function markov(rows, f) { const prior = rows.filter((r) => r.home_team === f.homeTeam || r.away_team === f.homeTeam).slice(-12); const transitions = { home: 1, draw: 1, away: 1 }; prior.forEach((r) => { transitions[outcome(Number(r.home_goals), Number(r.away_goals))] += 1; }); const total = Object.values(transitions).reduce((a, b) => a + b, 0); return { home: transitions.home / total, draw: transitions.draw / total, away: transitions.away / total }; }
 function gp(f) { const distance = Math.abs(f.goalDiff) + Math.abs(f.formDiff) * 2; const similarity = Math.exp(-distance * distance / 2); return soft(similarity + 0.15, f.drawRate + (1 - similarity) * 0.2, 1 - similarity + 0.15); }
-function negbin(f) { const overdispersion = 1 + Math.min(0.6, (f.home.scored + f.away.scored) / 10); return poisson1x2(Math.max(0.25, f.homeGoals + f.home.scored * overdispersion * 0.2), Math.max(0.2, f.awayGoals + f.away.scored * overdispersion * 0.15)).probabilities; }
+function negativeBinomialScoreline(homeMean, awayMean, dispersion, maxGoals = 8) {
+  const factorial = (n) => n < 2 ? 1 : Array.from({ length: n }, (_, i) => i + 1).reduce((a, b) => a * b, 1);
+  const pmf = (mean, goals) => {
+    const r = dispersion;
+    const numerator = Array.from({ length: goals }, (_, i) => r + i).reduce((product, value) => product * value, 1);
+    const p = r / (r + mean);
+    return (numerator / factorial(goals)) * (p ** r) * ((1 - p) ** goals);
+  };
+  const raw = [];
+  for (let home = 0; home <= maxGoals; home += 1) for (let away = 0; away <= maxGoals; away += 1) {
+    raw.push({ home, away, probability: pmf(homeMean, home) * pmf(awayMean, away) });
+  }
+  const mass = raw.reduce((sum, row) => sum + row.probability, 0);
+  const scoreline = raw.map((row) => ({ ...row, probability: row.probability / mass }));
+  const buckets = [0, 0, 0];
+  for (const row of scoreline) {
+    if (row.home > row.away) buckets[0] += row.probability;
+    else if (row.home === row.away) buckets[1] += row.probability;
+    else buckets[2] += row.probability;
+  }
+  return { probabilities: normalize(buckets), scoreline };
+}
+function negbin(f) {
+  const homeMean = Math.max(0.25, f.homeGoals + f.home.scored * 0.2);
+  const awayMean = Math.max(0.2, f.awayGoals + f.away.scored * 0.15);
+  const dispersion = Math.max(1.2, 8 / Math.max(2, f.home.matches + f.away.matches));
+  return negativeBinomialScoreline(homeMean, awayMean, dispersion);
+}
 function skellam(f) { const diff = (f.home.scored - f.away.conceded) - (f.away.scored - f.home.conceded) + 0.2; return soft(diff * 0.9, f.drawRate - Math.abs(diff) * 0.12, -diff * 0.9); }
 function hmm(rows, f) { const recent = rows.slice(-20); const high = recent.filter((r) => Number(r.home_goals) + Number(r.away_goals) >= 3).length / Math.max(1, recent.length); const regime = high > 0.5 ? 1.2 : 0.8; return poisson1x2(Math.max(0.2, f.homeGoals * regime + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * regime - f.goalDiff * 0.1)).probabilities; }
 function graph(rows, f) { const ratings = eloRatings(rows); const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400; return soft(edge + 0.35, f.drawRate, -edge); }
@@ -18,5 +45,5 @@ export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
   const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
   const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
   const probabilities = index === 1 || index === 5 || index === 6 ? implementations[index](rows, f) : implementations[index](f);
-  return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? poisson1x2(f.homeGoals, f.awayGoals).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? probabilities.scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
