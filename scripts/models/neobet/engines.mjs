@@ -53,7 +53,10 @@ function forestTrainingRows(rows, targetDate) {
   const history = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
     .sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
   const examples = [];
-  const start = Math.max(1, history.length - 120);
+  // Keep the fitted training window bounded for the edge runtime. Each row's
+  // features are themselves strictly walk-forward, so this is a recent
+  // chronological sample rather than a shortcut around leakage controls.
+  const start = Math.max(1, history.length - 36);
   for (let index = start; index < history.length; index += 1) {
     const row = history[index];
     const prior = history.slice(0, index);
@@ -104,7 +107,7 @@ function forest(f, rows = [], targetDate = "") {
   const random = deterministicRandom(examples.length * 2654435761 + targetDate.length);
   const predictions = [];
   const vector = forestFeatures(f);
-  for (let treeIndex = 0; treeIndex < 16; treeIndex += 1) {
+  for (let treeIndex = 0; treeIndex < 8; treeIndex += 1) {
     const bootstrap = Array.from({ length: examples.length }, () => examples[Math.floor(random() * examples.length)]);
     const tree = trainForestTree(bootstrap, random);
     const counts = forestLeaf(tree, vector);
