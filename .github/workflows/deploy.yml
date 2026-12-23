@@ -37,7 +37,20 @@ jobs:
           node --check scripts/verify-daily-pick.mjs
           node --test scripts/picks-of-the-day-contract.test.mjs
 
+      - name: Detect migration changes
+        id: migrations
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "${{ github.event.before }}" "${{ github.sha }}" -- migrations; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Apply remote D1 migrations before deployment
+        if: steps.migrations.outputs.changed == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

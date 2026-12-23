@@ -6,6 +6,7 @@ const workflow = fs.readFileSync(".github/workflows/import-football-history.yml"
 const generatorWorkflow = fs.readFileSync(".github/workflows/generate-football-shadow-predictions.yml", "utf8");
 const historyVerifier = fs.readFileSync("scripts/verify-football-history.mjs", "utf8");
 const historyImporter = fs.readFileSync("scripts/import-football-history.mjs", "utf8");
+const deployWorkflow = fs.readFileSync(".github/workflows/deploy.yml", "utf8");
 const indexOf = (text) => workflow.indexOf(text);
 
 test("historical workflow runs at 05:00 Africa/Lagos and does not overlap", () => {
@@ -46,4 +47,11 @@ test("historical imports avoid the high-read upsert path", () => {
   assert.match(historyImporter, /currentYear - 1/);
   assert.match(workflow, /full_history:/);
   assert.match(workflow, /IMPORT_MODE:/);
+});
+
+test("code-only deployments skip the remote migration read while manual dispatch can apply migrations", () => {
+  assert.match(deployWorkflow, /name: Detect migration changes/);
+  assert.match(deployWorkflow, /git diff --quiet.*migrations/);
+  assert.match(deployWorkflow, /if: steps\.migrations\.outputs\.changed == 'true'/);
+  assert.match(deployWorkflow, /github\.event_name.*workflow_dispatch/);
 });
