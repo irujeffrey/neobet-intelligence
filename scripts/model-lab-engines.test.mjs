@@ -32,6 +32,8 @@ test("NeoBet keeps the existing engine and adds ten isolated engines", () => {
   const identities = new Set(NEOBET_MODELS.map((model) => model.id));
   assert.equal(identities.size, 10);
   for (const model of NEOBET_MODELS) assertProbability(predictNeoBet(model, rows, "A", "B", "2024-02-10"));
+  assert.equal(NEOBET_MODELS.find((model) => model.name === "neobet-random-forest-history").audit_class, "A");
+  assert.equal(NEOBET_MODELS.find((model) => model.name === "neobet-xgboost-score-history").audit_class, "B");
 });
 
 test("KAIRO keeps Dixon-Coles and adds ten different isolated engines", () => {
@@ -41,6 +43,8 @@ test("KAIRO keeps Dixon-Coles and adds ten different isolated engines", () => {
   const identities = new Set(KAIRO_MODELS.map((model) => model.id));
   assert.equal(identities.size, 10);
   for (const model of KAIRO_MODELS) assertProbability(predictKairo(model, rows, "A", "B", "2024-02-10"));
+  assert.equal(KAIRO_MODELS.find((model) => model.name === "kairo-negative-binomial-goals").audit_class, "B");
+  assert.equal(KAIRO_MODELS.find((model) => model.name === "kairo-hidden-markov-scoring-regime").audit_class, "C");
 });
 
 test("model labs use only results before the target date", () => {
