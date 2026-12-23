@@ -4,7 +4,13 @@ import { NEOBET_MODELS } from "./registry.mjs";
 const score = (f, h, d, a) => normalize([Math.exp(h), Math.exp(d), Math.exp(a)]);
 const base = (f) => ({ home: f.homeGoals + 0.25 + f.goalDiff * 0.18, away: f.awayGoals - f.goalDiff * 0.08 });
 
-function leafwise(f) { return score(f, 0.8 * Math.tanh(f.goalDiff) + 0.25 * (f.home.matches > 8), -0.4 * Math.abs(f.formDiff), -0.8 * Math.tanh(f.goalDiff) + 0.15 * f.defenseDiff); }
+function leafwise(f, rows = [], targetDate = "") {
+  const trees = trainLeafwiseModel(rows, targetDate);
+  if (!trees.length) return normalize([1, 1, 1]);
+  const vector = forestFeatures(f); const logits = [0, 0, 0];
+  for (const round of trees) for (let outcome = 0; outcome < 3; outcome += 1) logits[outcome] += 0.15 * leafwisePrediction(round[outcome], vector);
+  return normalize(softmaxLogits(logits));
+}
 function ordered(f) { return score(f, 1.1 * (f.home.pointsRate - 0.5) + 0.2 * f.home.scored, -0.7 * Math.abs(f.formDiff) + 0.8 * f.drawRate, 1.1 * (f.away.pointsRate - 0.5) + 0.2 * f.away.scored); }
 function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
 function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.defenseDiff]; const conv = seq.slice(0, 2).reduce((s, v, i) => s + v * [0.7, 0.3][i], 0) + seq.slice(2).reduce((s, v) => s + v * 0.15, 0); return score(f, conv + 0.3, f.drawRate - Math.abs(conv) * 0.2, -conv); }
@@ -207,6 +213,60 @@ function boosted(f, rows = [], targetDate = "") {
   const probabilities = softmaxLogits(logits);
   return normalize(probabilities);
 }
+const leafwiseModelCache = new WeakMap();
+function trainLeafwiseTree(samples, targets, maxLeaves = 4) {
+  const root = { samples };
+  const leaves = [root];
+  while (leaves.length < maxLeaves) {
+    let best = null;
+    for (const leaf of leaves) {
+      if (leaf.samples.length < 4) continue;
+      const split = regressionStump(leaf.samples, leaf.samples.map((sample, index) => targets[samples.indexOf(sample)]), 0);
+      if (!split || split.error >= (best?.error ?? Infinity)) continue;
+      const leftSamples = leaf.samples.filter((sample) => sample.x[split.feature] <= split.threshold);
+      const rightSamples = leaf.samples.filter((sample) => sample.x[split.feature] > split.threshold);
+      if (leftSamples.length < 2 || rightSamples.length < 2) continue;
+      best = { leaf, split, leftSamples, rightSamples };
+    }
+    if (!best) break;
+    best.leaf.feature = best.split.feature; best.leaf.threshold = best.split.threshold;
+    best.leaf.left = { samples: best.leftSamples, value: best.split.leftMean };
+    best.leaf.right = { samples: best.rightSamples, value: best.split.rightMean };
+    leaves.splice(leaves.indexOf(best.leaf), 1, best.leaf.left, best.leaf.right);
+  }
+  const setValues = (node) => {
+    if (node.value !== undefined) return node;
+    node.value = node.samples.reduce((sum, sample) => sum + targets[samples.indexOf(sample)], 0) / node.samples.length;
+    if (node.left) { setValues(node.left); setValues(node.right); }
+  };
+  setValues(root);
+  return root;
+}
+function leafwisePrediction(tree, vector) {
+  if (!tree.left) return tree.value;
+  return leafwisePrediction(vector[tree.feature] <= tree.threshold ? tree.left : tree.right, vector);
+}
+function trainLeafwiseModel(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  let byCutoff = leafwiseModelCache.get(rows);
+  if (!byCutoff) { byCutoff = new Map(); leafwiseModelCache.set(rows, byCutoff); }
+  if (byCutoff.has(cutoff)) return byCutoff.get(cutoff);
+  const samples = forestTrainingRows(rows, cutoff).slice(-24);
+  if (!samples.length) { byCutoff.set(cutoff, []); return []; }
+  const logits = samples.map(() => [0, 0, 0]); const trees = [];
+  for (let round = 0; round < 4; round += 1) {
+    const probabilities = logits.map(softmaxLogits); const roundTrees = [];
+    for (let outcome = 0; outcome < 3; outcome += 1) {
+      const residuals = samples.map((sample, index) => (sample.y === outcome ? 1 : 0) - probabilities[index][outcome]);
+      const tree = trainLeafwiseTree(samples, residuals);
+      roundTrees.push(tree);
+      for (let index = 0; index < samples.length; index += 1) logits[index][outcome] += 0.15 * leafwisePrediction(tree, samples[index].x);
+    }
+    trees.push(roundTrees);
+  }
+  byCutoff.set(cutoff, trees);
+  return trees;
+}
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
 export const OOS_VALIDATION_WINDOW = 120;
@@ -248,6 +308,6 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 9 || index === 0 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
+  const probabilities = index === 9 || index === 0 || index === 1 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
