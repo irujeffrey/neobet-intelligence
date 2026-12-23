@@ -7,7 +7,6 @@ const base = (f) => ({ home: f.homeGoals + 0.25 + f.goalDiff * 0.18, away: f.awa
 function boosted(f) { return score(f, 0.7 * f.formDiff + 0.35 * f.attackDiff, -0.5 * Math.abs(f.goalDiff) - 0.2 * f.sample / (f.sample + 50), -0.7 * f.formDiff - 0.3 * f.attackDiff); }
 function leafwise(f) { return score(f, 0.8 * Math.tanh(f.goalDiff) + 0.25 * (f.home.matches > 8), -0.4 * Math.abs(f.formDiff), -0.8 * Math.tanh(f.goalDiff) + 0.15 * f.defenseDiff); }
 function ordered(f) { return score(f, 1.1 * (f.home.pointsRate - 0.5) + 0.2 * f.home.scored, -0.7 * Math.abs(f.formDiff) + 0.8 * f.drawRate, 1.1 * (f.away.pointsRate - 0.5) + 0.2 * f.away.scored); }
-function forest(f) { const votes = [f.formDiff, f.goalDiff / 2, f.attackDiff, f.home.winRate - f.away.winRate, f.home.pointsRate - f.away.pointsRate]; const home = votes.filter((v) => v > 0.03).length / votes.length; const away = votes.filter((v) => v < -0.03).length / votes.length; return normalize([0.25 + home, 0.25 + f.drawRate, 0.25 + away]); }
 function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
 function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.defenseDiff]; const conv = seq.slice(0, 2).reduce((s, v, i) => s + v * [0.7, 0.3][i], 0) + seq.slice(2).reduce((s, v) => s + v * 0.15, 0); return score(f, conv + 0.3, f.drawRate - Math.abs(conv) * 0.2, -conv); }
 function recurrent(f) { let state = 0; for (const value of [f.formDiff, f.goalDiff / 3, f.attackDiff / 2, f.defenseDiff / 2]) state = Math.tanh(0.65 * state + 0.35 * value); return score(f, state + 0.25, f.drawRate - Math.abs(state) * 0.2, -state); }
@@ -38,6 +37,82 @@ function bivariateDistribution(f, maxGoals = 8) {
   return { probabilities: normalize(buckets), scoreline };
 }
 function bivariate(f) { return bivariateDistribution(f).probabilities; }
+
+const forestFeatures = (f) => [f.formDiff, f.goalDiff / 3, f.attackDiff, f.defenseDiff,
+  f.home.pointsRate - f.away.pointsRate, f.drawRate];
+const outcomeIndex = (row) => Number(row.home_goals) > Number(row.away_goals) ? 0 : Number(row.home_goals) === Number(row.away_goals) ? 1 : 2;
+const deterministicRandom = (seed) => {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+};
+function forestTrainingRows(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  const history = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
+    .sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const examples = [];
+  const start = Math.max(1, history.length - 120);
+  for (let index = start; index < history.length; index += 1) {
+    const row = history[index];
+    const prior = history.slice(0, index);
+    const rowFeatures = features(prior, row.home_team, row.away_team, String(row.match_date).slice(0, 10));
+    if (rowFeatures.sample) examples.push({ x: forestFeatures(rowFeatures), y: outcomeIndex(row) });
+  }
+  return examples;
+}
+function gini(samples) {
+  const counts = [0, 0, 0];
+  for (const sample of samples) counts[sample.y] += 1;
+  const total = samples.length;
+  return 1 - counts.reduce((sum, count) => sum + (count / total) ** 2, 0);
+}
+function trainForestTree(samples, random, depth = 0, maxDepth = 3) {
+  const counts = [0, 0, 0];
+  for (const sample of samples) counts[sample.y] += 1;
+  if (depth >= maxDepth || samples.length < 4 || gini(samples) < 1e-9) return { counts };
+  const featureCount = samples[0].x.length;
+  const candidates = Array.from({ length: Math.max(2, Math.ceil(Math.sqrt(featureCount))) }, () => Math.floor(random() * featureCount));
+  let best = null;
+  for (const feature of new Set(candidates)) {
+    const values = [...new Set(samples.map((sample) => sample.x[feature]))].sort((a, b) => a - b);
+    for (let index = 1; index < values.length; index += 1) {
+      const threshold = (values[index - 1] + values[index]) / 2;
+      const left = samples.filter((sample) => sample.x[feature] <= threshold);
+      const right = samples.filter((sample) => sample.x[feature] > threshold);
+      if (left.length < 2 || right.length < 2) continue;
+      const impurity = (left.length * gini(left) + right.length * gini(right)) / samples.length;
+      if (!best || impurity < best.impurity) best = { feature, threshold, impurity };
+    }
+  }
+  if (!best) return { counts };
+  return {
+    feature: best.feature,
+    threshold: best.threshold,
+    left: trainForestTree(samples.filter((sample) => sample.x[best.feature] <= best.threshold), random, depth + 1, maxDepth),
+    right: trainForestTree(samples.filter((sample) => sample.x[best.feature] > best.threshold), random, depth + 1, maxDepth),
+  };
+}
+function forestLeaf(tree, vector) {
+  if (tree.counts) return tree.counts;
+  return forestLeaf(vector[tree.feature] <= tree.threshold ? tree.left : tree.right, vector);
+}
+function forest(f, rows = [], targetDate = "") {
+  const examples = forestTrainingRows(rows, targetDate);
+  if (!examples.length) return normalize([1, 1, 1]);
+  const random = deterministicRandom(examples.length * 2654435761 + targetDate.length);
+  const predictions = [];
+  const vector = forestFeatures(f);
+  for (let treeIndex = 0; treeIndex < 16; treeIndex += 1) {
+    const bootstrap = Array.from({ length: examples.length }, () => examples[Math.floor(random() * examples.length)]);
+    const tree = trainForestTree(bootstrap, random);
+    const counts = forestLeaf(tree, vector);
+    const total = counts.reduce((sum, value) => sum + value, 0);
+    predictions.push(counts.map((value) => (value + 1) / (total + 3)));
+  }
+  return normalize([0, 1, 2].map((index) => predictions.reduce((sum, values) => sum + values[index], 0) / predictions.length));
+}
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
 export const OOS_VALIDATION_WINDOW = 120;
@@ -58,7 +133,7 @@ function oosWeights(rows, targetDate) {
     if (!validationFeatures.sample) continue;
     const actual = actualOutcome(validation);
     for (let modelIndex = 0; modelIndex < baseImplementations.length; modelIndex += 1) {
-      const probabilities = baseImplementations[modelIndex](validationFeatures, prior);
+      const probabilities = baseImplementations[modelIndex](validationFeatures, prior, String(validation.match_date).slice(0, 10));
       losses[modelIndex].push((probabilities.home - (actual === "home" ? 1 : 0)) ** 2 + (probabilities.draw - (actual === "draw" ? 1 : 0)) ** 2 + (probabilities.away - (actual === "away" ? 1 : 0)) ** 2);
     }
   }
@@ -70,7 +145,7 @@ function oosWeights(rows, targetDate) {
 }
 
 function ensemble(f, rows, targetDate) {
-  const candidates = baseImplementations.map((implementation) => implementation(f, rows));
+  const candidates = baseImplementations.map((implementation) => implementation(f, rows, targetDate));
   const weights = oosWeights(rows, targetDate);
   return normalize(["home", "draw", "away"].map((outcome) => candidates.reduce((sum, probabilities, index) => sum + probabilities[outcome] * weights[index], 0)));
 }
@@ -79,6 +154,6 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 9 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
+  const probabilities = index === 9 ? implementations[index](f, rows, targetDate) : index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
