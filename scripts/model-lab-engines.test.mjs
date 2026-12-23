@@ -5,6 +5,7 @@ import { predictNeoBet } from "./models/neobet/engines.mjs";
 import { OOS_VALIDATION_WINDOW } from "./models/neobet/engines.mjs";
 import { ALL_KAIRO_MODELS, KAIRO_MODELS } from "./models/kairo/registry.mjs";
 import { predictKairo } from "./models/kairo/engines.mjs";
+import { poisson1x2 } from "./models/football-features.mjs";
 
 const rows = [
   { match_date: "2024-01-01", home_team: "A", away_team: "B", home_goals: 2, away_goals: 0 },
@@ -57,4 +58,25 @@ test("NeoBet out-of-sample ensemble ignores results on or after the target date"
 
 test("NeoBet ensemble uses a bounded walk-forward validation window", () => {
   assert.equal(OOS_VALIDATION_WINDOW, 120);
+});
+
+test("Poisson scoreline grid is normalized and aggregates to its 1X2 probabilities", () => {
+  const result = poisson1x2(2.35, 1.15, 8);
+  const scorelineTotal = result.scoreline.reduce((sum, row) => sum + row.probability, 0);
+  assert.ok(Math.abs(scorelineTotal - 1) < 1e-12);
+  const aggregated = { home: 0, draw: 0, away: 0 };
+  for (const row of result.scoreline) {
+    if (row.home > row.away) aggregated.home += row.probability;
+    else if (row.home === row.away) aggregated.draw += row.probability;
+    else aggregated.away += row.probability;
+  }
+  for (const outcome of ["home", "draw", "away"]) {
+    assert.ok(Math.abs(aggregated[outcome] - result.probabilities[outcome]) < 1e-12);
+  }
+});
+
+test("Poisson scoreline remains finite at extreme rates", () => {
+  const result = poisson1x2(0, 25, 8);
+  assert.ok(result.scoreline.every((row) => Number.isFinite(row.probability) && row.probability >= 0));
+  assert.ok(Math.abs(result.scoreline.reduce((sum, row) => sum + row.probability, 0) - 1) < 1e-12);
 });

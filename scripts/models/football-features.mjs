@@ -52,13 +52,22 @@ export function features(rows, homeTeam, awayTeam, targetDate, window = 30) {
 export function poisson1x2(homeLambda, awayLambda, maxGoals = 8) {
   const factorial = (n) => n < 2 ? 1 : Array.from({ length: n }, (_, i) => i + 1).reduce((a, b) => a * b, 1);
   const pmf = (lambda, goals) => Math.exp(-Math.max(0.05, lambda)) * (Math.max(0.05, lambda) ** goals) / factorial(goals);
-  let home = 0; let draw = 0; let away = 0; const scoreline = [];
+  const scoreline = [];
   for (let h = 0; h <= maxGoals; h += 1) for (let a = 0; a <= maxGoals; a += 1) {
     const probability = pmf(homeLambda, h) * pmf(awayLambda, a);
     scoreline.push({ home: h, away: a, probability });
-    if (h > a) home += probability; else if (h === a) draw += probability; else away += probability;
   }
-  return { probabilities: normalize([home, draw, away]), scoreline };
+  // The finite grid omits the Poisson tail. Renormalize it so the returned
+  // scoreline is a proper distribution and its aggregation is self-consistent.
+  const mass = scoreline.reduce((sum, row) => sum + row.probability, 0);
+  const normalizedScoreline = scoreline.map((row) => ({ ...row, probability: row.probability / mass }));
+  const buckets = [0, 0, 0];
+  for (const row of normalizedScoreline) {
+    if (row.home > row.away) buckets[0] += row.probability;
+    else if (row.home === row.away) buckets[1] += row.probability;
+    else buckets[2] += row.probability;
+  }
+  return { probabilities: normalize(buckets), scoreline: normalizedScoreline };
 }
 
 export function eloRatings(rows) {
