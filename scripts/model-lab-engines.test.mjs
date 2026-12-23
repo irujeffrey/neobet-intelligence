@@ -124,6 +124,16 @@ test("NeoBet random forest is deterministic and uses only pre-target history", (
   assert.ok(Object.values(first.probabilities).every((value) => Number.isFinite(value) && value >= 0));
 });
 
+test("NeoBet boosted classifier is deterministic and ignores post-target results", () => {
+  const model = NEOBET_MODELS.find((entry) => entry.name === "neobet-xgboost-score-history");
+  const first = predictNeoBet(model, rows, "A", "B", "2024-02-10");
+  const repeated = predictNeoBet(model, rows, "A", "B", "2024-02-10");
+  const withFuture = predictNeoBet(model, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
+  assert.deepEqual(repeated.probabilities, first.probabilities);
+  assert.deepEqual(withFuture.probabilities, first.probabilities);
+  assert.ok(Math.abs(Object.values(first.probabilities).reduce((sum, value) => sum + value, 0) - 1) < 1e-12);
+});
+
 test("KAIRO Skellam engine derives 1X2 from a normalized goal-difference grid", () => {
   const model = KAIRO_MODELS.find((entry) => entry.name === "kairo-skellam-goal-difference");
   const result = predictKairo(model, rows, "A", "B", "2024-02-10");

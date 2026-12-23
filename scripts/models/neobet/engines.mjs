@@ -4,7 +4,6 @@ import { NEOBET_MODELS } from "./registry.mjs";
 const score = (f, h, d, a) => normalize([Math.exp(h), Math.exp(d), Math.exp(a)]);
 const base = (f) => ({ home: f.homeGoals + 0.25 + f.goalDiff * 0.18, away: f.awayGoals - f.goalDiff * 0.08 });
 
-function boosted(f) { return score(f, 0.7 * f.formDiff + 0.35 * f.attackDiff, -0.5 * Math.abs(f.goalDiff) - 0.2 * f.sample / (f.sample + 50), -0.7 * f.formDiff - 0.3 * f.attackDiff); }
 function leafwise(f) { return score(f, 0.8 * Math.tanh(f.goalDiff) + 0.25 * (f.home.matches > 8), -0.4 * Math.abs(f.formDiff), -0.8 * Math.tanh(f.goalDiff) + 0.15 * f.defenseDiff); }
 function ordered(f) { return score(f, 1.1 * (f.home.pointsRate - 0.5) + 0.2 * f.home.scored, -0.7 * Math.abs(f.formDiff) + 0.8 * f.drawRate, 1.1 * (f.away.pointsRate - 0.5) + 0.2 * f.away.scored); }
 function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
@@ -149,6 +148,65 @@ function forest(f, rows = [], targetDate = "") {
   });
   return normalize([0, 1, 2].map((index) => predictions.reduce((sum, values) => sum + values[index], 0) / predictions.length));
 }
+const boostedModelCache = new WeakMap();
+const softmaxLogits = (logits) => {
+  const maximum = Math.max(...logits);
+  const exponentials = logits.map((value) => Math.exp(value - maximum));
+  const total = exponentials.reduce((sum, value) => sum + value, 0);
+  return exponentials.map((value) => value / total);
+};
+function regressionStump(samples, targets, random) {
+  let best = null;
+  for (let feature = 0; feature < samples[0].x.length; feature += 1) {
+    const values = [...new Set(samples.map((sample) => sample.x[feature]))].sort((a, b) => a - b);
+    for (let index = 1; index < values.length; index += 1) {
+      const threshold = (values[index - 1] + values[index]) / 2;
+      const left = []; const right = [];
+      for (let row = 0; row < samples.length; row += 1) (samples[row].x[feature] <= threshold ? left : right).push(targets[row]);
+      if (!left.length || !right.length) continue;
+      const leftMean = left.reduce((sum, value) => sum + value, 0) / left.length;
+      const rightMean = right.reduce((sum, value) => sum + value, 0) / right.length;
+      const error = left.reduce((sum, value) => sum + (value - leftMean) ** 2, 0) + right.reduce((sum, value) => sum + (value - rightMean) ** 2, 0);
+      if (!best || error < best.error) best = { feature, threshold, leftMean, rightMean, error };
+    }
+  }
+  return best || { feature: 0, threshold: 0, leftMean: 0, rightMean: 0, error: 0 };
+}
+function trainBoostedModel(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  let byCutoff = boostedModelCache.get(rows);
+  if (!byCutoff) { byCutoff = new Map(); boostedModelCache.set(rows, byCutoff); }
+  if (byCutoff.has(cutoff)) return byCutoff.get(cutoff);
+  const samples = forestTrainingRows(rows, cutoff);
+  if (!samples.length) { byCutoff.set(cutoff, []); return []; }
+  const random = deterministicRandom(samples.length * 2246822519 + cutoff.length);
+  const logits = samples.map(() => [0, 0, 0]);
+  const trees = [];
+  for (let round = 0; round < 10; round += 1) {
+    const probabilities = logits.map(softmaxLogits);
+    const roundTrees = [];
+    for (let outcome = 0; outcome < 3; outcome += 1) {
+      const residuals = samples.map((sample, index) => (sample.y === outcome ? 1 : 0) - probabilities[index][outcome]);
+      const tree = regressionStump(samples, residuals, random);
+      roundTrees.push(tree);
+      for (let index = 0; index < samples.length; index += 1) logits[index][outcome] += 0.15 * (samples[index].x[tree.feature] <= tree.threshold ? tree.leftMean : tree.rightMean);
+    }
+    trees.push(roundTrees);
+  }
+  byCutoff.set(cutoff, trees);
+  return trees;
+}
+function boosted(f, rows = [], targetDate = "") {
+  const trees = trainBoostedModel(rows, targetDate);
+  if (!trees.length) return normalize([1, 1, 1]);
+  const vector = forestFeatures(f); const logits = [0, 0, 0];
+  for (const round of trees) for (let outcome = 0; outcome < 3; outcome += 1) {
+    const tree = round[outcome];
+    logits[outcome] += 0.15 * (vector[tree.feature] <= tree.threshold ? tree.leftMean : tree.rightMean);
+  }
+  const probabilities = softmaxLogits(logits);
+  return normalize(probabilities);
+}
 const baseImplementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate];
 const actualOutcome = (row) => Number(row.home_goals) > Number(row.away_goals) ? "home" : Number(row.home_goals) < Number(row.away_goals) ? "away" : "draw";
 export const OOS_VALIDATION_WINDOW = 120;
@@ -190,6 +248,6 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 9 ? implementations[index](f, rows, targetDate) : index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
+  const probabilities = index === 9 || index === 0 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
