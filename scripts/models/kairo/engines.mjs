@@ -33,7 +33,15 @@ function negbin(f) {
   const dispersion = Math.max(1.2, 8 / Math.max(2, f.home.matches + f.away.matches));
   return negativeBinomialScoreline(homeMean, awayMean, dispersion);
 }
-function skellam(f) { const diff = (f.home.scored - f.away.conceded) - (f.away.scored - f.home.conceded) + 0.2; return soft(diff * 0.9, f.drawRate - Math.abs(diff) * 0.12, -diff * 0.9); }
+function skellamDistribution(f) {
+  // If home and away goals are independent Poisson variables, their
+  // difference is Skellam-distributed. Build the finite joint grid once so
+  // the difference probabilities and the 1X2 buckets remain consistent.
+  const homeMean = Math.max(0.2, f.homeGoals + f.goalDiff * 0.12);
+  const awayMean = Math.max(0.2, f.awayGoals - f.goalDiff * 0.08);
+  return poisson1x2(homeMean, awayMean);
+}
+function skellam(f) { return skellamDistribution(f).probabilities; }
 function hmm(rows, f) { const recent = rows.slice(-20); const high = recent.filter((r) => Number(r.home_goals) + Number(r.away_goals) >= 3).length / Math.max(1, recent.length); const regime = high > 0.5 ? 1.2 : 0.8; return poisson1x2(Math.max(0.2, f.homeGoals * regime + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * regime - f.goalDiff * 0.1)).probabilities; }
 function graph(rows, f) { const ratings = eloRatings(rows); const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400; return soft(edge + 0.35, f.drawRate, -edge); }
 function temporal(f) { const gate = 1 / (1 + Math.exp(-3 * f.sample / (f.sample + 50))); const fused = gate * f.formDiff + (1 - gate) * f.goalDiff / 3; return soft(fused + 0.25, f.drawRate, -fused); }
@@ -45,5 +53,5 @@ export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
   const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
   const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
   const probabilities = index === 1 || index === 5 || index === 6 ? implementations[index](rows, f) : implementations[index](f);
-  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? probabilities.scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
