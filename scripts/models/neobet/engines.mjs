@@ -18,9 +18,48 @@ function ordered(f, rows = [], targetDate = "") {
   return normalize(softmaxLogits(logits));
 }
 function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
-function convolution(f) { const seq = [f.formDiff, f.goalDiff, f.attackDiff, f.defenseDiff]; const conv = seq.slice(0, 2).reduce((s, v, i) => s + v * [0.7, 0.3][i], 0) + seq.slice(2).reduce((s, v) => s + v * 0.15, 0); return score(f, conv + 0.3, f.drawRate - Math.abs(conv) * 0.2, -conv); }
-function recurrent(f) { let state = 0; for (const value of [f.formDiff, f.goalDiff / 3, f.attackDiff / 2, f.defenseDiff / 2]) state = Math.tanh(0.65 * state + 0.35 * value); return score(f, state + 0.25, f.drawRate - Math.abs(state) * 0.2, -state); }
-function attention(f) { const values = [f.formDiff, f.goalDiff / 2, f.attackDiff, f.defenseDiff]; const weights = values.map((v) => Math.exp(v)); const sum = weights.reduce((a, b) => a + b, 0); const context = values.reduce((s, v, i) => s + v * weights[i], 0) / sum; return score(f, context + 0.2, f.drawRate, -context); }
+function sequenceForTeams(rows, f, targetDate, limit = 8) {
+  const cutoff = targetDate || f.targetDate || "9999-12-31";
+  const prior = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
+    .filter((row) => row.home_team === f.homeTeam || row.away_team === f.homeTeam || row.home_team === f.awayTeam || row.away_team === f.awayTeam)
+    .sort((a, b) => String(a.match_date).localeCompare(String(b.match_date))).slice(-limit);
+  return prior.map((row) => {
+    const homePerspective = row.home_team === f.homeTeam || row.away_team === f.awayTeam;
+    const gf = Number(homePerspective ? row.home_goals : row.away_goals);
+    const ga = Number(homePerspective ? row.away_goals : row.home_goals);
+    return [Math.tanh((gf - ga) / 2), gf / 3, ga / 3, homePerspective ? 1 : -1];
+  });
+}
+function convolution(f, rows = [], targetDate = "") {
+  const sequence = sequenceForTeams(rows, f, targetDate); const kernel = [0.55, -0.2, 0.1];
+  const convolve = (dilation) => sequence.map((_, time) => kernel.reduce((sum, weight, offset) => {
+    const token = sequence[time - offset * dilation] || [0, 0, 0, 0];
+    return sum + weight * token[0];
+  }, 0));
+  const first = convolve(1); const second = convolve(2); const context = Math.tanh((first.at(-1) || 0) + (second.at(-1) || 0));
+  return score(f, context + 0.25, f.drawRate - Math.abs(context) * 0.2, -context);
+}
+function recurrent(f, rows = [], targetDate = "") {
+  const sequence = sequenceForTeams(rows, f, targetDate); let h = [0, 0, 0]; let c = [0, 0, 0];
+  for (const token of sequence) {
+    const input = token.slice(0, 3); const gates = (bias, scale) => input.map((value, index) => sigmoid(scale * value + 0.2 * h[index] + bias));
+    const inputGate = gates(0.1, 0.7); const forgetGate = gates(0.2, 0.6); const outputGate = gates(0.15, 0.65);
+    const candidate = input.map((value, index) => Math.tanh(0.5 * value + 0.25 * h[index]));
+    c = c.map((value, index) => forgetGate[index] * value + inputGate[index] * candidate[index]);
+    h = c.map((value, index) => outputGate[index] * Math.tanh(value));
+  }
+  const context = h.reduce((sum, value) => sum + value, 0) / 3;
+  return score(f, context + 0.25, f.drawRate - Math.abs(context) * 0.2, -context);
+}
+function attention(f, rows = [], targetDate = "") {
+  const sequence = sequenceForTeams(rows, f, targetDate); const tokens = sequence.length ? sequence : [[0, 0, 0, 0]];
+  const query = tokens.at(-1).map((value, index) => value + (index === 0 ? 1 : 0));
+  const scores = tokens.map((token) => token.reduce((sum, value, index) => sum + query[index] * value, 0) / 2);
+  const maximum = Math.max(...scores); const weights = scores.map((value) => Math.exp(value - maximum)); const total = weights.reduce((sum, value) => sum + value, 0);
+  const context = [0, 0, 0, 0].map((_, index) => weights.reduce((sum, weight, token) => sum + weight * tokens[token][index], 0) / total);
+  const feedForward = context.map((value) => Math.max(0, 0.8 * value + 0.1)); const projected = feedForward.reduce((sum, value, index) => sum + value * [0.4, -0.2, 0.3, 0.1][index], 0);
+  return score(f, projected + 0.2, f.drawRate, -projected);
+}
 function bivariateDistribution(f, maxGoals = 8) {
   const lambdaHome = Math.max(0.2, base(f).home);
   const lambdaAway = Math.max(0.2, base(f).away);
@@ -350,6 +389,6 @@ export function predictNeoBet(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [boosted, leafwise, ordered, forest, bayesian, convolution, recurrent, attention, bivariate, ensemble];
   const index = NEOBET_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 9 || index === 0 || index === 1 || index === 2 || index === 3 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
+  const probabilities = index <= 7 || index === 9 ? implementations[index](f, rows, targetDate) : implementations[index](f, rows);
   return { model, probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 8 ? bivariateDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
