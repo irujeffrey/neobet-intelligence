@@ -207,3 +207,18 @@ test("KAIRO Markov outcome chain estimates chronological transitions without lea
   assert.ok(["home", "draw", "away", null].includes(first.transition_state));
   assertProbability(first);
 });
+
+test("KAIRO HMM and graph engines are causal and expose their audit state", () => {
+  const future = { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 };
+  for (const name of ["kairo-hidden-markov-scoring-regime", "kairo-graph-team-strength"]) {
+    const model = KAIRO_MODELS.find((entry) => entry.name === name);
+    const first = predictKairo(model, rows, "A", "B", "2024-02-10");
+    const repeated = predictKairo(model, rows, "A", "B", "2024-02-10");
+    const withFuture = predictKairo(model, [...rows, future], "A", "B", "2024-02-10");
+    assert.deepEqual(repeated.probabilities, first.probabilities);
+    assert.deepEqual(withFuture.probabilities, first.probabilities);
+    assertProbability(first);
+    if (name.includes("hidden")) assert.ok(["low", "high"].includes(first.regime_state));
+    else assert.equal(first.graph_cutoff, "2024-02-10");
+  }
+});

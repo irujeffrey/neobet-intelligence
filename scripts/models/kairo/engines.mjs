@@ -72,8 +72,43 @@ function skellamDistribution(f) {
   return poisson1x2(homeMean, awayMean);
 }
 function skellam(f) { return skellamDistribution(f).probabilities; }
-function hmm(rows, f) { const recent = rows.slice(-20); const high = recent.filter((r) => Number(r.home_goals) + Number(r.away_goals) >= 3).length / Math.max(1, recent.length); const regime = high > 0.5 ? 1.2 : 0.8; return poisson1x2(Math.max(0.2, f.homeGoals * regime + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * regime - f.goalDiff * 0.1)).probabilities; }
-function graph(rows, f) { const ratings = eloRatings(rows); const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400; return soft(edge + 0.35, f.drawRate, -edge); }
+function priorRows(rows, targetDate) {
+  const cutoff = targetDate || "9999-12-31";
+  return rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
+    .sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+}
+function hmm(rows, f, targetDate) {
+  const recent = priorRows(rows, targetDate).slice(-24);
+  if (!recent.length) return { probabilities: poisson1x2(Math.max(0.2, f.homeGoals), Math.max(0.2, f.awayGoals)).probabilities, regime_state: "low" };
+  // Two-state filtering approximation: low/high scoring regimes with a
+  // Laplace-smoothed transition matrix and Bernoulli score-count emissions.
+  const transition = [[8, 2], [2, 8]];
+  let posterior = [0.5, 0.5];
+  for (let index = 0; index < recent.length; index += 1) {
+    const row = recent[index];
+    const totalGoals = Number(row.home_goals) + Number(row.away_goals);
+    const high = totalGoals >= 3 ? 1 : 0;
+    const prediction = [0, 0];
+    for (let state = 0; state < 2; state += 1) {
+      prediction[state] = posterior[0] * transition[0][state] / 10 + posterior[1] * transition[1][state] / 10;
+    }
+    const emissions = high ? [0.2, 0.8] : [0.8, 0.2];
+    const weighted = prediction.map((value, state) => value * emissions[state]);
+    const total = weighted.reduce((sum, value) => sum + value, 0);
+    posterior = weighted.map((value) => value / total);
+  }
+  const low = poisson1x2(Math.max(0.2, f.homeGoals * 0.8 + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * 0.8 - f.goalDiff * 0.1)).probabilities;
+  const high = poisson1x2(Math.max(0.2, f.homeGoals * 1.2 + f.goalDiff * 0.1), Math.max(0.2, f.awayGoals * 1.2 - f.goalDiff * 0.1)).probabilities;
+  return {
+    probabilities: { home: posterior[0] * low.home + posterior[1] * high.home, draw: posterior[0] * low.draw + posterior[1] * high.draw, away: posterior[0] * low.away + posterior[1] * high.away },
+    regime_state: posterior[1] >= posterior[0] ? "high" : "low",
+  };
+}
+function graph(rows, f, targetDate) {
+  const ratings = eloRatings(priorRows(rows, targetDate));
+  const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400;
+  return { probabilities: soft(edge + 0.35, f.drawRate, -edge), graph_cutoff: targetDate || f.targetDate || null };
+}
 function temporal(f) { const gate = 1 / (1 + Math.exp(-3 * f.sample / (f.sample + 50))); const fused = gate * f.formDiff + (1 - gate) * f.goalDiff / 3; return soft(fused + 0.25, f.drawRate, -fused); }
 function survival(f) { const homeHazard = Math.max(0.1, f.home.scored + 0.25) / Math.max(0.2, f.away.conceded); const awayHazard = Math.max(0.1, f.away.scored) / Math.max(0.2, f.home.conceded + 0.25); return normalize([homeHazard, 1 / (1 + homeHazard + awayHazard), awayHazard]); }
 function regime(f) { const volatility = Math.min(1, Math.abs(f.attackDiff) / 2 + Math.abs(f.goalDiff) / 3); const low = poisson1x2(1.05, 0.95).probabilities; const high = poisson1x2(1.8 + f.goalDiff * 0.1, 1.4 - f.goalDiff * 0.1).probabilities; return normalize([low.home * (1 - volatility) + high.home * volatility, low.draw * (1 - volatility) + high.draw * volatility, low.away * (1 - volatility) + high.away * volatility]); }
@@ -83,5 +118,5 @@ export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
   const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
   const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
   const probabilities = index === 0 || index === 1 || index === 5 || index === 6 ? implementations[index](rows, f, targetDate) : implementations[index](f);
-  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, uncertainty: probabilities.uncertainty ?? null, transition_state: probabilities.transition_state ?? null, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, uncertainty: probabilities.uncertainty ?? null, transition_state: probabilities.transition_state ?? null, regime_state: probabilities.regime_state ?? null, graph_cutoff: probabilities.graph_cutoff ?? null, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
