@@ -196,3 +196,14 @@ test("KAIRO dynamic Bayesian strength is time-ordered, reproducible, and uncerta
   assert.ok(Number.isFinite(first.uncertainty) && first.uncertainty > 0);
   assertProbability(first);
 });
+
+test("KAIRO Markov outcome chain estimates chronological transitions without leakage", () => {
+  const model = KAIRO_MODELS.find((entry) => entry.name === "kairo-markov-outcome-chain");
+  const first = predictKairo(model, rows, "A", "B", "2024-02-10");
+  const repeated = predictKairo(model, rows, "A", "B", "2024-02-10");
+  const withFuture = predictKairo(model, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
+  assert.deepEqual(repeated.probabilities, first.probabilities);
+  assert.deepEqual(withFuture.probabilities, first.probabilities);
+  assert.ok(["home", "draw", "away", null].includes(first.transition_state));
+  assertProbability(first);
+});
