@@ -9,7 +9,8 @@ test("Overview date, greeting, and clock are dynamic", () => {
   assert.match(html, /data-overview-date/);
   assert.match(html, /data-overview-greeting/);
   assert.match(html, /data-overview-clock/);
-  assert.match(app, /new Intl\.DateTimeFormat\(undefined, \{ weekday: "long", month: "long", day: "numeric", year: "numeric" \}\)/);
+  assert.match(app, /new Intl\.DateTimeFormat\("en-NG", \{ weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: TIME_ZONE \}\)/);
+  assert.match(app, /const TIME_ZONE = "Africa\/Lagos"/);
   assert.match(app, /window\.setInterval\(refreshOverviewClock, 1000\)/);
   assert.doesNotMatch(html, /FRIDAY, NOVEMBER 6, 2026/);
 });
