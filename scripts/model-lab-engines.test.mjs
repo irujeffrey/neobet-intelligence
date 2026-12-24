@@ -34,6 +34,7 @@ test("NeoBet keeps the existing engine and adds ten isolated engines", () => {
   for (const model of NEOBET_MODELS) assertProbability(predictNeoBet(model, rows, "A", "B", "2024-02-10"));
   assert.equal(NEOBET_MODELS.find((model) => model.name === "neobet-random-forest-history").audit_class, "A");
   assert.equal(NEOBET_MODELS.find((model) => model.name === "neobet-xgboost-score-history").audit_class, "B");
+  assert.equal(NEOBET_MODELS.find((model) => model.name === "neobet-bayesian-hierarchical-strength").audit_class, "B");
 });
 
 test("KAIRO keeps Dixon-Coles and adds ten different isolated engines", () => {
@@ -168,6 +169,16 @@ test("NeoBet temporal engines are reproducible and ignore post-target results", 
     assert.deepEqual(withFuture.probabilities, first.probabilities);
     assert.ok(Object.values(first.probabilities).every((value) => Number.isFinite(value) && value >= 0 && value <= 1));
   }
+});
+
+test("NeoBet hierarchical strength uses a chronological team posterior", () => {
+  const model = NEOBET_MODELS.find((entry) => entry.name === "neobet-bayesian-hierarchical-strength");
+  const first = predictNeoBet(model, rows, "A", "B", "2024-02-10");
+  const repeated = predictNeoBet(model, rows, "A", "B", "2024-02-10");
+  const withFuture = predictNeoBet(model, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
+  assert.deepEqual(repeated.probabilities, first.probabilities);
+  assert.deepEqual(withFuture.probabilities, first.probabilities);
+  assertProbability(first);
 });
 
 test("KAIRO Skellam engine derives 1X2 from a normalized goal-difference grid", () => {

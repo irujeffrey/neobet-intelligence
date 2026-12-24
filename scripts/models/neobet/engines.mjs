@@ -17,7 +17,35 @@ function ordered(f, rows = [], targetDate = "") {
   const vector = orderedVector(model.counts, f.homeTeam, f.awayTeam); const logits = model.weights.map((weights) => weights.reduce((sum, value, index) => sum + value * vector[index], 0));
   return normalize(softmaxLogits(logits));
 }
-function bayesian(f) { const shrink = (rate, n) => (rate * n + 1) / (n + 3); return score(f, 1.3 * (shrink(f.home.pointsRate, f.home.matches) - shrink(f.away.pointsRate, f.away.matches)) + 0.25, 0.8 * f.drawRate, 1.3 * (shrink(f.away.pointsRate, f.away.matches) - shrink(f.home.pointsRate, f.home.matches))); }
+function bayesian(f, rows = [], targetDate = "") {
+  const cutoff = targetDate || f.targetDate || "9999-12-31";
+  const prior = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
+    .sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const observations = new Map();
+  const add = (team, value) => {
+    const current = observations.get(team) || []; current.push(value); observations.set(team, current);
+  };
+  for (const row of prior) {
+    const homeGoals = Number(row.home_goals); const awayGoals = Number(row.away_goals);
+    add(row.home_team, homeGoals - awayGoals - 0.25);
+    add(row.away_team, awayGoals - homeGoals);
+  }
+  const all = [...observations.values()].flat();
+  const hyperMean = all.length ? all.reduce((sum, value) => sum + value, 0) / all.length : 0;
+  const hyperVariance = all.length ? Math.max(0.25, all.reduce((sum, value) => sum + (value - hyperMean) ** 2, 0) / all.length) : 1.5;
+  const posterior = (team) => {
+    const values = observations.get(team) || [];
+    const observationVariance = Math.max(0.5, hyperVariance);
+    const priorPrecision = 1 / hyperVariance;
+    const posteriorPrecision = priorPrecision + values.length / observationVariance;
+    const posteriorMean = (priorPrecision * hyperMean + values.reduce((sum, value) => sum + value, 0) / observationVariance) / posteriorPrecision;
+    return { mean: posteriorMean, variance: 1 / posteriorPrecision, count: values.length };
+  };
+  const home = posterior(f.homeTeam); const away = posterior(f.awayTeam);
+  const strength = home.mean - away.mean + 0.25;
+  const uncertainty = Math.sqrt(home.variance + away.variance);
+  return score(f, strength / Math.max(0.5, uncertainty), 0.8 * f.drawRate - 0.08 * uncertainty, -strength / Math.max(0.5, uncertainty));
+}
 function sequenceForTeams(rows, f, targetDate, limit = 8) {
   const cutoff = targetDate || f.targetDate || "9999-12-31";
   const prior = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff)
