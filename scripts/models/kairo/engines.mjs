@@ -34,7 +34,24 @@ function markov(rows, f, targetDate) {
   const distribution = previous ? matrix[states.indexOf(previous)].map((value) => value / matrix[states.indexOf(previous)].reduce((sum, item) => sum + item, 0)) : [1 / 3, 1 / 3, 1 / 3];
   return { home: distribution[0], draw: distribution[1], away: distribution[2], transition_state: previous };
 }
-function gp(f) { const distance = Math.abs(f.goalDiff) + Math.abs(f.formDiff) * 2; const similarity = Math.exp(-distance * distance / 2); return soft(similarity + 0.15, f.drawRate + (1 - similarity) * 0.2, 1 - similarity + 0.15); }
+function gp(rows, f, targetDate) {
+  const prior = priorRows(rows, targetDate);
+  const observations = prior.slice(-48).map((row) => {
+    const homeGoals = Number(row.home_goals); const awayGoals = Number(row.away_goals);
+    const difference = homeGoals - awayGoals;
+    const total = homeGoals + awayGoals;
+    const similarity = Math.exp(-((difference - f.goalDiff) ** 2 + (total - (f.homeGoals + f.awayGoals)) ** 2) / 6);
+    return { similarity, result: outcome(homeGoals, awayGoals) };
+  });
+  const weighted = [1, 1, 1];
+  let weightTotal = 3;
+  for (const observation of observations) {
+    weighted[["home", "draw", "away"].indexOf(observation.result)] += observation.similarity;
+    weightTotal += observation.similarity;
+  }
+  const probabilities = normalize(weighted);
+  return { probabilities, uncertainty: 1 / Math.max(1, weightTotal), kernel_observations: observations.length };
+}
 function negativeBinomialScoreline(homeMean, awayMean, dispersion, maxGoals = 8) {
   const factorial = (n) => n < 2 ? 1 : Array.from({ length: n }, (_, i) => i + 1).reduce((a, b) => a * b, 1);
   const pmf = (mean, goals) => {
@@ -109,14 +126,41 @@ function graph(rows, f, targetDate) {
   const h = ratings.get(f.homeTeam) ?? 1500; const a = ratings.get(f.awayTeam) ?? 1500; const edge = (h - a) / 400;
   return { probabilities: soft(edge + 0.35, f.drawRate, -edge), graph_cutoff: targetDate || f.targetDate || null };
 }
-function temporal(f) { const gate = 1 / (1 + Math.exp(-3 * f.sample / (f.sample + 50))); const fused = gate * f.formDiff + (1 - gate) * f.goalDiff / 3; return soft(fused + 0.25, f.drawRate, -fused); }
-function survival(f) { const homeHazard = Math.max(0.1, f.home.scored + 0.25) / Math.max(0.2, f.away.conceded); const awayHazard = Math.max(0.1, f.away.scored) / Math.max(0.2, f.home.conceded + 0.25); return normalize([homeHazard, 1 / (1 + homeHazard + awayHazard), awayHazard]); }
-function regime(f) { const volatility = Math.min(1, Math.abs(f.attackDiff) / 2 + Math.abs(f.goalDiff) / 3); const low = poisson1x2(1.05, 0.95).probabilities; const high = poisson1x2(1.8 + f.goalDiff * 0.1, 1.4 - f.goalDiff * 0.1).probabilities; return normalize([low.home * (1 - volatility) + high.home * volatility, low.draw * (1 - volatility) + high.draw * volatility, low.away * (1 - volatility) + high.away * volatility]); }
+function temporal(rows, f, targetDate) {
+  const recent = priorRows(rows || [], targetDate).slice(-12);
+  let decayed = 0; let mass = 0;
+  recent.forEach((row, index) => {
+    const weight = Math.exp((index - recent.length + 1) / 4);
+    decayed += weight * (Number(row.home_goals) - Number(row.away_goals)); mass += weight;
+  });
+  const recentSignal = mass ? decayed / mass / 3 : 0;
+  const gate = 1 / (1 + Math.exp(-3 * f.sample / (f.sample + 50)));
+  const fused = gate * f.formDiff + (1 - gate) * (f.goalDiff / 3) + 0.25 * recentSignal;
+  return soft(fused + 0.25, f.drawRate, -fused);
+}
+function survival(rows, f) {
+  const homeHazard = Math.max(0.1, f.home.scored + 0.25) / Math.max(0.2, f.away.conceded);
+  const awayHazard = Math.max(0.1, f.away.scored) / Math.max(0.2, f.home.conceded + 0.25);
+  const exposure = Math.max(0.2, homeHazard + awayHazard);
+  const homeEvent = (homeHazard / exposure) * (1 - Math.exp(-exposure));
+  const awayEvent = (awayHazard / exposure) * (1 - Math.exp(-exposure));
+  return normalize([homeEvent, Math.exp(-exposure), awayEvent]);
+}
+function regime(rows, f, targetDate) {
+  const recent = priorRows(rows || [], targetDate).slice(-24);
+  const totals = recent.map((row) => Number(row.home_goals) + Number(row.away_goals));
+  const mean = totals.length ? totals.reduce((sum, value) => sum + value, 0) / totals.length : 2.4;
+  const variance = totals.length ? totals.reduce((sum, value) => sum + (value - mean) ** 2, 0) / totals.length : 1;
+  const highWeight = Math.max(0, Math.min(1, (mean - 2.1) / 1.8 + (variance - 1.3) / 6));
+  const low = poisson1x2(1.05, 0.95).probabilities;
+  const high = poisson1x2(Math.max(0.2, 1.8 + f.goalDiff * 0.1), Math.max(0.2, 1.4 - f.goalDiff * 0.1)).probabilities;
+  return { probabilities: normalize([low.home * (1 - highWeight) + high.home * highWeight, low.draw * (1 - highWeight) + high.draw * highWeight, low.away * (1 - highWeight) + high.away * highWeight]), regime_weight: highWeight };
+}
 
 export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
   const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 0 || index === 1 || index === 5 || index === 6 ? implementations[index](rows, f, targetDate) : implementations[index](f);
-  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, uncertainty: probabilities.uncertainty ?? null, transition_state: probabilities.transition_state ?? null, regime_state: probabilities.regime_state ?? null, graph_cutoff: probabilities.graph_cutoff ?? null, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  const probabilities = [0, 1, 2, 5, 6, 7, 8, 9].includes(index) ? implementations[index](rows, f, targetDate) : implementations[index](f);
+  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, uncertainty: probabilities.uncertainty ?? null, transition_state: probabilities.transition_state ?? null, regime_state: probabilities.regime_state ?? null, regime_weight: probabilities.regime_weight ?? null, graph_cutoff: probabilities.graph_cutoff ?? null, kernel_observations: probabilities.kernel_observations ?? null, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }

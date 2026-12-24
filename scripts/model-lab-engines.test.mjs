@@ -222,3 +222,18 @@ test("KAIRO HMM and graph engines are causal and expose their audit state", () =
     else assert.equal(first.graph_cutoff, "2024-02-10");
   }
 });
+
+test("KAIRO history-aware engines are reproducible, causal, and expose diagnostics", () => {
+  const future = { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 };
+  for (const name of ["kairo-gaussian-process-team-similarity", "kairo-temporal-fusion-history", "kairo-survival-match-hazard", "kairo-regime-switching-probability"]) {
+    const model = KAIRO_MODELS.find((entry) => entry.name === name);
+    const first = predictKairo(model, rows, "A", "B", "2024-02-10");
+    const repeated = predictKairo(model, rows, "A", "B", "2024-02-10");
+    const withFuture = predictKairo(model, [...rows, future], "A", "B", "2024-02-10");
+    assert.deepEqual(repeated.probabilities, first.probabilities);
+    assert.deepEqual(withFuture.probabilities, first.probabilities);
+    assertProbability(first);
+    if (name.includes("gaussian")) assert.ok(first.kernel_observations > 0);
+    if (name.includes("regime")) assert.ok(Number.isFinite(first.regime_weight));
+  }
+});
