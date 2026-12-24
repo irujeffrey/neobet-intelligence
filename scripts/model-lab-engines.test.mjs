@@ -185,3 +185,14 @@ test("KAIRO Skellam engine derives 1X2 from a normalized goal-difference grid", 
     assert.ok(Math.abs(aggregated[outcome] - result.probabilities[outcome]) < 1e-12);
   }
 });
+
+test("KAIRO dynamic Bayesian strength is time-ordered, reproducible, and uncertainty-aware", () => {
+  const model = KAIRO_MODELS.find((entry) => entry.name === "kairo-bayesian-dynamic-strength");
+  const first = predictKairo(model, rows, "A", "B", "2024-02-10");
+  const repeated = predictKairo(model, rows, "A", "B", "2024-02-10");
+  const withFuture = predictKairo(model, [...rows, { match_date: "2024-03-01", home_team: "A", away_team: "B", home_goals: 99, away_goals: 0 }], "A", "B", "2024-02-10");
+  assert.deepEqual(repeated.probabilities, first.probabilities);
+  assert.deepEqual(withFuture.probabilities, first.probabilities);
+  assert.ok(Number.isFinite(first.uncertainty) && first.uncertainty > 0);
+  assertProbability(first);
+});

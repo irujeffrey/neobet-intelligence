@@ -24,7 +24,7 @@ const MODEL_AUDIT = {
   },
   KAIRO: {
     A: ["kairo-dixon-coles-elo-challenger-1-0-1"],
-    B: ["kairo-negative-binomial-goals-1-0-0", "kairo-skellam-goal-difference-1-0-0"],
+    B: ["kairo-bayesian-dynamic-strength-1-0-0", "kairo-negative-binomial-goals-1-0-0", "kairo-skellam-goal-difference-1-0-0"],
   },
 };
 function auditMetadata(platform, id) {

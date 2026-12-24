@@ -2,7 +2,24 @@ import { features, normalize, poisson1x2, eloRatings, outcome } from "../footbal
 import { KAIRO_MODELS } from "./registry.mjs";
 
 const soft = (home, draw, away) => normalize([Math.exp(home), Math.exp(draw), Math.exp(away)]);
-function bayesian(f) { const h = (f.home.wins + 1) / (f.home.matches + 3); const a = (f.away.wins + 1) / (f.away.matches + 3); return soft(1.4 * (h - a) + 0.2, 1.1 * f.drawRate, 1.4 * (a - h)); }
+function bayesian(rows, f, targetDate) {
+  const cutoff = targetDate || f.targetDate || "9999-12-31";
+  const prior = rows.filter((row) => String(row.match_date).slice(0, 10) < cutoff).sort((a, b) => String(a.match_date).localeCompare(String(b.match_date)));
+  const state = new Map(); const processVariance = 0.04; const observationVariance = 1.2;
+  const get = (team) => state.get(team) || { mean: 0, variance: 1.5 };
+  for (const row of prior) {
+    const home = get(row.home_team); const away = get(row.away_team);
+    const innovation = (Number(row.home_goals) - Number(row.away_goals)) - (home.mean + 0.25) + away.mean;
+    const variance = home.variance + away.variance + observationVariance;
+    const gainHome = home.variance / variance; const gainAway = away.variance / variance;
+    state.set(row.home_team, { mean: home.mean + gainHome * innovation, variance: Math.max(0.01, (1 - gainHome) * home.variance + processVariance) });
+    state.set(row.away_team, { mean: away.mean - gainAway * innovation, variance: Math.max(0.01, (1 - gainAway) * away.variance + processVariance) });
+  }
+  const home = get(f.homeTeam); const away = get(f.awayTeam); const mean = home.mean - away.mean + 0.25;
+  const uncertainty = Math.sqrt(home.variance + away.variance);
+  const drawLogit = Math.max(-1, Math.min(1, f.drawRate - 1 / 3)) - 0.12 * Math.min(2, uncertainty);
+  return { probabilities: soft(mean / Math.max(0.5, uncertainty), drawLogit, -mean / Math.max(0.5, uncertainty)), uncertainty };
+}
 function markov(rows, f) { const prior = rows.filter((r) => r.home_team === f.homeTeam || r.away_team === f.homeTeam).slice(-12); const transitions = { home: 1, draw: 1, away: 1 }; prior.forEach((r) => { transitions[outcome(Number(r.home_goals), Number(r.away_goals))] += 1; }); const total = Object.values(transitions).reduce((a, b) => a + b, 0); return { home: transitions.home / total, draw: transitions.draw / total, away: transitions.away / total }; }
 function gp(f) { const distance = Math.abs(f.goalDiff) + Math.abs(f.formDiff) * 2; const similarity = Math.exp(-distance * distance / 2); return soft(similarity + 0.15, f.drawRate + (1 - similarity) * 0.2, 1 - similarity + 0.15); }
 function negativeBinomialScoreline(homeMean, awayMean, dispersion, maxGoals = 8) {
@@ -52,6 +69,6 @@ export function predictKairo(model, rows, homeTeam, awayTeam, targetDate) {
   const f = features(rows, homeTeam, awayTeam, targetDate);
   const implementations = [bayesian, markov, gp, negbin, skellam, hmm, graph, temporal, survival, regime];
   const index = KAIRO_MODELS.findIndex((entry) => entry.id === model.id);
-  const probabilities = index === 1 || index === 5 || index === 6 ? implementations[index](rows, f) : implementations[index](f);
-  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
+  const probabilities = index === 0 || index === 1 || index === 5 || index === 6 ? implementations[index](rows, f, targetDate) : implementations[index](f);
+  return { model, probabilities: probabilities.probabilities ?? probabilities, sample_size: f.sample, data_cutoff: targetDate, uncertainty: probabilities.uncertainty ?? null, scoreline: index === 3 ? probabilities.scoreline : index === 4 ? skellamDistribution(f).scoreline : null, status: "draft", decision: "no_bet", calibrated: false, data_requirements_met: f.sample > 0 };
 }
