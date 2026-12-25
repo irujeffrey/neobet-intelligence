@@ -1,0 +1,64 @@
+name: Run GODMODE simulations and anomaly detection
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Generate GODMODE match intelligence"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godmode-simulations-anomalies-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnostics:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply GODMODE diagnostics migrations
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply neobet-intelligence-db --remote
+      - name: Prepare reproducible scenario simulations
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GODMODE_SIMULATIONS: 5000
+        run: node scripts/generate-godmode-simulations.mjs
+      - name: Persist scenario simulations
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/godmode-simulations.sql
+      - name: Prepare anomaly reports
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/generate-godmode-anomalies.mjs
+      - name: Persist anomaly reports
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/godmode-anomalies.sql
+      - name: Verify simulation and anomaly safeguards
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/verify-godmode-simulations-anomalies.mjs
