@@ -171,8 +171,11 @@ async function api(request, env, url) {
       const names = new Set((tables.results || []).map((row) => row.name));
       const required = ["godmode_model_registry", "godmode_runs", "godmode_forecasts"];
       if (required.some((table) => !names.has(table))) return json({ system: "GODMODE", status: "FOUNDATION_PENDING", required_tables: required, present_tables: [...names], safeguards: { draft_only: true, no_bet: true, calibrated: false } }, 503);
-      const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_model_registry WHERE status = 'experimental'").first();
-      return json({ system: "GODMODE", status: "FOUNDATION_READY", models_registered: Number(count?.total || 0), publication_status: "no public forecasts; foundation only", safeguards: { draft_only: true, no_bet: true, calibrated: false, independent_namespace: true } });
+      const [count, forecasts] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_model_registry WHERE status = 'experimental'").first(),
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_forecasts").first(),
+      ]);
+      return json({ system: "GODMODE", status: "FOUNDATION_READY", models_registered: Number(count?.total || 0), forecasts_stored: Number(forecasts?.total || 0), publication_status: "no public forecasts; foundation only", safeguards: { draft_only: true, no_bet: true, calibrated: false, independent_namespace: true } });
     } catch { return json({ system: "GODMODE", status: "UNAVAILABLE", reason: "GODMODE foundation tables could not be read." }, 503); }
   }
 
@@ -182,6 +185,21 @@ async function api(request, env, url) {
       const rows = await env.DB.prepare("SELECT id, sport, model_name, version, family, implementation_status, calibration_status, status, created_at FROM godmode_model_registry WHERE status = 'experimental' ORDER BY sport, id").all();
       return json({ generated_at: new Date().toISOString(), system: "GODMODE", models: rows.results || [], publication_status: "research registry only; no forecasts are published" });
     } catch { return json({ error: "GODMODE foundation tables are not available" }, 503); }
+  }
+
+  if (url.pathname === "/api/godmode/forecasts") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+    const sport = url.searchParams.get("sport");
+    if (sport && !["football", "basketball"].includes(sport)) return json({ error: "sport must be football or basketball" }, 400);
+    try {
+      const condition = sport ? "WHERE sport = ?" : "";
+      const statement = sport
+        ? env.DB.prepare(`SELECT id, fixture_id, sport, competition, model_id, prediction_timestamp, kickoff_timestamp, data_snapshot_ref, probabilities_json, uncertainty_json, decision, status, calibrated, evaluation_status, created_at FROM godmode_forecasts ${condition} ORDER BY prediction_timestamp DESC LIMIT ?`).bind(sport, limit)
+        : env.DB.prepare(`SELECT id, fixture_id, sport, competition, model_id, prediction_timestamp, kickoff_timestamp, data_snapshot_ref, probabilities_json, uncertainty_json, decision, status, calibrated, evaluation_status, created_at FROM godmode_forecasts ORDER BY prediction_timestamp DESC LIMIT ?`).bind(limit);
+      const rows = await statement.all();
+      return json({ generated_at: new Date().toISOString(), system: "GODMODE", predictions: rows.results || [], publication_status: "draft/no_bet/uncalibrated research records only" });
+    } catch { return json({ error: "GODMODE forecast records are not available" }, 503); }
   }
 
   if (url.pathname === "/api/system-health") {
