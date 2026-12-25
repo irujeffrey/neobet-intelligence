@@ -37,3 +37,11 @@ test("chronological evaluation reports its actual denominator", () => {
   assert.ok(result.evaluated >= 0);
   assert.equal(typeof result.evaluationMethod, "string");
 });
+
+test("insufficient history withholds the score prediction", () => {
+  const model = fitCorrectScoreModel(history.slice(0, 10), "2024-01-20");
+  const result = predictCorrectScore(model, "Alpha", "Beta");
+  assert.equal(result.status, "NO_BET");
+  assert.equal(result.scorelines.length, 0);
+  assert.equal(result.distribution.length, 0);
+});
