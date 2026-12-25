@@ -127,11 +127,17 @@ export function predictCorrectScore(model, homeTeam, awayTeam, options = {}) {
 export function evaluateCorrectScore(rows, options = {}) {
   const ordered = rows.filter(validMatch).sort((a, b) => a.match_date.localeCompare(b.match_date));
   const minimumTraining = Math.max(30, Number(options.minimumTraining || 60));
-  const testStart = Math.max(minimumTraining, Math.floor(ordered.length * (options.trainFraction || 0.7)));
+  const trainStart = Math.max(minimumTraining, Math.floor(ordered.length * (options.trainFraction || 0.7)));
+  const training = ordered.slice(0, trainStart);
+  const test = ordered.slice(trainStart);
+  if (!training.length || !test.length) {
+    return { evaluated: 0, exactTop1Rate: null, top3Coverage: null, top5Coverage: null,
+      meanExactScoreLogLoss: null, reason: "Insufficient chronological training or holdout rows.",
+      evaluationMethod: "fixed chronological holdout; all test forecasts use only the earlier training period" };
+  }
+  const model = fitCorrectScoreModel(training, test[0].match_date, options);
   let evaluated = 0; let exactTop1 = 0; let top3 = 0; let top5 = 0; let logLoss = 0;
-  for (let index = testStart; index < ordered.length; index += 1) {
-    const actual = ordered[index];
-    const model = fitCorrectScoreModel(ordered.slice(0, index), actual.match_date, options);
+  for (const actual of test) {
     const forecast = predictCorrectScore(model, actual.home_team, actual.away_team, options);
     if (!forecast.distribution?.length || forecast.trainingRows < minimumTraining) continue;
     const actualKey = `${Number(actual.home_goals)}-${Number(actual.away_goals)}`;
@@ -145,10 +151,12 @@ export function evaluateCorrectScore(rows, options = {}) {
   }
   return {
     evaluated,
+    trainingRows: training.length,
+    testRows: test.length,
     exactTop1Rate: evaluated ? exactTop1 / evaluated : null,
     top3Coverage: evaluated ? top3 / evaluated : null,
     top5Coverage: evaluated ? top5 / evaluated : null,
     meanExactScoreLogLoss: evaluated ? logLoss / evaluated : null,
-    evaluationMethod: "chronological expanding-window; each forecast uses matches strictly before kickoff date",
+    evaluationMethod: "fixed chronological holdout; all test forecasts use only the earlier training period",
   };
 }
