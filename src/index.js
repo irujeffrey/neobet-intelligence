@@ -204,6 +204,24 @@ async function api(request, env, url) {
     } catch { return json({ error: "GODMODE forecast records are not available" }, 503); }
   }
 
+  if (url.pathname === "/api/godmode/status") {
+    if (!env.DB) return json({ system: "GODMODE", status: "UNAVAILABLE", reason: "Database is not configured." }, 503);
+    try {
+      const [models, forecasts, evaluations, autopsies, decisions] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_model_registry WHERE status = 'experimental'").first(),
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_forecasts").first(),
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_forecast_evaluations").first(),
+        env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_prediction_autopsies").first(),
+        env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN decision_label = 'NO BET' AND status = 'draft' AND calibrated = 0 THEN 1 ELSE 0 END) AS safe FROM godmode_decisions").first(),
+      ]);
+      return json({
+        generated_at: new Date().toISOString(), system: "GODMODE", status: "RESEARCH_ONLY",
+        counts: { models: Number(models?.total || 0), forecasts: Number(forecasts?.total || 0), evaluations: Number(evaluations?.total || 0), autopsies: Number(autopsies?.total || 0), decisions: Number(decisions?.total || 0), safe_decisions: Number(decisions?.safe || 0) },
+        safeguards: { decision: "NO BET", status: "draft", calibrated: false, publication: "blocked", automatic_approval: false },
+      });
+    } catch { return json({ system: "GODMODE", status: "PENDING", reason: "GODMODE research tables are not fully available yet." }, 503); }
+  }
+
   if (url.pathname === "/api/system-health") {
     const health = await buildSystemHealth(env);
     return json(health, health.overall_status === "UNAVAILABLE" ? 503 : 200);

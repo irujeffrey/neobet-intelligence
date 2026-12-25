@@ -76,7 +76,7 @@
     responsible: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> RESPONSIBLE USE</div><h1>Keep perspective<span class="title-period">.</span></h1><p class="subhead">Sports outcomes are uncertain. A probability is an estimate, not a promise.</p></div></div><section class="page-panel responsible-panel"><div class="responsible-symbol">♡</div><h2>For information and entertainment.</h2><p>NeoBet Intelligence is designed to explain model estimates and their limitations. It does not guarantee results or provide financial advice. Never stake money you cannot afford to lose, and take a break if betting stops being enjoyable.</p><p>Predictions can be wrong even when data is complete and the model is calibrated. NO BET means the available information does not meet our current reliability checks.</p></section>`,
     privacy: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> LEGAL</div><h1>Privacy<span class="title-period">.</span></h1><p class="subhead">A starter privacy notice for the development preview.</p></div></div><section class="page-panel"><h2>Preview status</h2><p class="panel-copy">This site does not include accounts, tracking analytics, or advertising. It requests football and basketball fixture data server-side and stores it in Cloudflare D1. Hosting providers may process standard server logs. This draft must be updated before adding analytics, advertising, or user accounts.</p><p class="panel-footnote">This draft is not legal advice and must be reviewed for the deployed service and its actual providers.</p></section>`,
     terms: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> LEGAL</div><h1>Terms of use<span class="title-period">.</span></h1><p class="subhead">Informational sports forecasts and analysis.</p></div></div><section class="page-panel"><h2>Unverified football forecasts and experimental NBA estimates</h2><p class="panel-copy">NeoBet displays unverified football model forecasts and may display experimental NBA estimates for transparency. These outputs are not approved betting picks, remain NO BET, may be inaccurate, and are not guarantees, betting recommendations, or financial advice. Betting value is not assessed. Users are responsible for their own decisions.</p><p class="panel-footnote">Football fixtures are attributed to Football-Data.org. NBA experimental estimates remain hidden unless NeoBet has a provider plan or written permission that allows public display. Do not use unverified forecasts or experimental estimates as a basis for wagering.</p></section>`,
-    admin: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> PUBLIC SYSTEM STATUS</div><h1>System status<span class="title-period">.</span></h1><p class="subhead">Provider status, data quality, and system operations.</p></div></div>${emptyNotice("OPERATIONS RUN THROUGH GITHUB", "Provider sync is managed in Actions.", "The GitHub Actions workflow fetches licensed provider data and writes it to D1. No public database write endpoint is exposed.")}`,
+    admin: `<div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> PUBLIC SYSTEM STATUS</div><h1>System status<span class="title-period">.</span></h1><p class="subhead">Provider status, data quality, and system operations.</p></div></div>${emptyNotice("OPERATIONS RUN THROUGH GITHUB", "Provider sync is managed in Actions.", "The GitHub Actions workflow fetches licensed provider data and writes it to D1. No public database write endpoint is exposed.")}<section class="page-panel" id="godmode-status-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">GODMODE RESEARCH</div><h2>Independent research pipeline</h2></div></div><p class="fixture-message">Loading GODMODE status…</p></section>`,
   };
 
   function renderLegend(container) {
@@ -1061,7 +1061,21 @@
       const fixtureTotal = (health.fixtures || []).reduce((sum, row) => sum + Number(row.total || 0), 0);
       const predictionTotal = (health.predictions || []).reduce((sum, row) => sum + Number(row.total || 0), 0);
       observed.textContent = `Observed data: ${history.total || 0} historical matches across ${history.competitions || 0} competitions · ${fixtureTotal} fixtures · ${predictionTotal} prediction rows. No missing values are replaced with fake status.`;
-      panel.append(list, observed); content.replaceChildren(heading, panel);
+      panel.append(list, observed);
+      const godmodePanel = content.querySelector("#godmode-status-panel");
+      if (godmodePanel) {
+        try {
+          const response = await fetch("/api/godmode/status", { cache: "no-store" });
+          const godmode = await response.json();
+          const counts = godmode.counts || {};
+          const summary = document.createElement("p"); summary.className = "panel-copy";
+          summary.textContent = `Models ${counts.models || 0} · forecasts ${counts.forecasts || 0} · evaluations ${counts.evaluations || 0} · autopsies ${counts.autopsies || 0} · decision reports ${counts.decisions || 0}.`;
+          const safety = document.createElement("p"); safety.className = "panel-footnote";
+          safety.textContent = `GODMODE is ${godmode.status || "UNAVAILABLE"}. Every decision remains ${godmode.safeguards?.decision || "NO BET"}, ${godmode.safeguards?.status || "draft"}, and uncalibrated. Publication and automatic approval are blocked.`;
+          godmodePanel.replaceChildren(godmodePanel.firstElementChild, summary, safety);
+        } catch { godmodePanel.innerHTML = "<div class=\"eyebrow small-eyebrow\">GODMODE RESEARCH</div><h2>Research status unavailable</h2><p class=\"panel-footnote\">The research status endpoint could not be reached. No publication state is inferred.</p>"; }
+      }
+      content.replaceChildren(heading, panel, ...(godmodePanel ? [godmodePanel] : []));
     } catch { content.replaceChildren(heading, pagePanel("Operations unavailable", "The health service could not be reached.")); }
   }
 

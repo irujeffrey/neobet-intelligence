@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+test("GODMODE dashboard status is read-only and visibly preserves safeguards", () => {
+  const worker = fs.readFileSync("src/index.js", "utf8");
+  const app = fs.readFileSync("public/src/app.js", "utf8");
+  assert.match(worker, /url\.pathname === "\/api\/godmode\/status"/);
+  assert.match(worker, /automatic_approval: false/);
+  assert.match(worker, /publication: "blocked"/);
+  assert.match(app, /fetch\("\/api\/godmode\/status"/);
+  assert.match(app, /NO BET/);
+  assert.match(app, /automatic approval are blocked/);
+});
