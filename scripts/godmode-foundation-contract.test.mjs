@@ -20,6 +20,7 @@ test("GODMODE has a separate registry and read-only production health routes", (
   assert.match(worker, /url\.pathname === "\/api\/godmode\/health"/);
   assert.match(worker, /url\.pathname === "\/api\/godmode\/models"/);
   assert.match(worker, /url\.pathname === "\/api\/godmode\/forecasts"/);
+  assert.match(worker, /Basketball forecasts remain hidden until provider public-display permission is approved/);
   assert.match(worker, /godmode_model_registry/);
   assert.doesNotMatch(worker, /godmode.*predictions.*NEOBET|NEOBET.*godmode.*predictions/);
 });

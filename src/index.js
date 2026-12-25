@@ -192,10 +192,12 @@ async function api(request, env, url) {
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 50)));
     const sport = url.searchParams.get("sport");
     if (sport && !["football", "basketball"].includes(sport)) return json({ error: "sport must be football or basketball" }, 400);
+    if (sport === "basketball" && env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE !== "approved") return json({ system: "GODMODE", predictions: [], enabled: false, reason: "Basketball forecasts remain hidden until provider public-display permission is approved.", decision: "NO BET" }, 403);
     try {
-      const condition = sport ? "WHERE sport = ?" : "";
-      const statement = sport
-        ? env.DB.prepare(`SELECT id, fixture_id, sport, competition, model_id, prediction_timestamp, kickoff_timestamp, data_snapshot_ref, probabilities_json, uncertainty_json, decision, status, calibrated, evaluation_status, created_at FROM godmode_forecasts ${condition} ORDER BY prediction_timestamp DESC LIMIT ?`).bind(sport, limit)
+      const publicSport = sport || (env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved" ? null : "football");
+      const condition = publicSport ? "WHERE sport = ?" : "";
+      const statement = publicSport
+        ? env.DB.prepare(`SELECT id, fixture_id, sport, competition, model_id, prediction_timestamp, kickoff_timestamp, data_snapshot_ref, probabilities_json, uncertainty_json, decision, status, calibrated, evaluation_status, created_at FROM godmode_forecasts ${condition} ORDER BY prediction_timestamp DESC LIMIT ?`).bind(publicSport, limit)
         : env.DB.prepare(`SELECT id, fixture_id, sport, competition, model_id, prediction_timestamp, kickoff_timestamp, data_snapshot_ref, probabilities_json, uncertainty_json, decision, status, calibrated, evaluation_status, created_at FROM godmode_forecasts ORDER BY prediction_timestamp DESC LIMIT ?`).bind(limit);
       const rows = await statement.all();
       return json({ generated_at: new Date().toISOString(), system: "GODMODE", predictions: rows.results || [], publication_status: "draft/no_bet/uncalibrated research records only" });
