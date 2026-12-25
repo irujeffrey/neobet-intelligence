@@ -28,7 +28,7 @@ jobs:
           node --check public/src/correct-score.js
           node --check scripts/models/correct-score.mjs
           node --check scripts/models/correct-score.test.mjs
-          node --check scripts/generate-correct-score-forecasts.mjs
+          node --check scripts/generate-correct-score-forecasts.mjs\n          node --check scripts/evaluate-correct-score.mjs
           node --check scripts/create-daily-pick.mjs
           node --check scripts/verify-daily-pick.mjs
           node --check scripts/picks-of-the-day-contract.test.mjs
