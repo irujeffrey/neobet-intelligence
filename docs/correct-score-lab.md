@@ -16,7 +16,7 @@ Correct Score Lab is an independent, experimental football research module. It e
 
 ## Evaluation
 
-The evaluator uses an expanding chronological window. It reports the number of actually evaluated matches, exact top-1 hit rate, Top-3 and Top-5 coverage, and mean negative log probability assigned to the actual exact score. Matches without enough prior history are excluded and remain NO BET. A future production decision must additionally require a sufficiently large prospective sample and probability calibration.
+The evaluator uses a fixed chronological holdout: the earliest 70% of eligible matches form the training set, and the later 30% form the untouched test set. Every test forecast uses only the earlier training period. It reports the number of actually evaluated matches, exact top-1 hit rate, Top-3 and Top-5 coverage, and mean negative log probability assigned to the actual exact score. Matches without enough prior history are excluded and remain NO BET. A future production decision must additionally require a sufficiently large prospective sample and probability calibration.
 
 ## Safeguards
 
