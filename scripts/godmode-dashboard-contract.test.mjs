@@ -16,7 +16,8 @@ test("GODMODE dashboard status is read-only and visibly preserves safeguards", (
   assert.match(index, /data-page="godmode"/);
   assert.match(app, /fetch\("\/api\/godmode\/forecasts\?sport=football&limit=200"/);
   assert.match(app, /Leading estimate/);
-  assert.match(app, /GODMODE Pick of the Day/);
+  assert.match(app, /GODMODE Picks of the Day/);
+  assert.match(app, /ranked\.slice\(0, 3\)/);
   assert.match(app, /Africa\/Lagos/);
   assert.match(app, /Scheduled time unavailable/);
 });

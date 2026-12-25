@@ -235,20 +235,24 @@
         const bFuture = Date.parse(b.forecast.kickoff_timestamp) >= now ? 1 : 0;
         return bFuture - aFuture || b.best[1] - a.best[1];
       });
-      const pickSection = document.createElement("section"); pickSection.className = "page-panel shadow-disclosure kairo-best-pick";
+      const pickSection = document.createElement("section"); pickSection.className = "page-panel shadow-disclosure kairo-picks-of-day";
       const pickHeading = document.createElement("div"); pickHeading.className = "shadow-league-heading";
-      const pickTitle = document.createElement("strong"); pickTitle.textContent = "GODMODE Pick of the Day";
-      const pickBadge = document.createElement("span"); pickBadge.className = "fixture-no-bet shadow-no-bet"; pickBadge.textContent = "RESEARCH LEAN · NO BET";
+      const pickTitle = document.createElement("strong"); pickTitle.textContent = "GODMODE Picks of the Day";
+      const dailyPicks = ranked.slice(0, 3);
+      const pickBadge = document.createElement("span"); pickBadge.className = "fixture-no-bet shadow-no-bet"; pickBadge.textContent = `${dailyPicks.length} RESEARCH PICKS · NO BET`;
       pickHeading.append(pickTitle, pickBadge); pickSection.append(pickHeading);
-      const daily = ranked[0];
-      if (daily) {
-        const pickTeams = document.createElement("h2"); pickTeams.textContent = `${daily.forecast.home_team || "Home team"} vs ${daily.forecast.away_team || "Away team"}`;
-        const pickOutcome = document.createElement("p"); pickOutcome.className = "shadow-model-pick"; pickOutcome.textContent = `${daily.best[0]} · ${(daily.best[1] * 100).toFixed(1)}% model probability`;
-        const pickTime = document.createElement("p"); pickTime.className = "panel-footnote";
-        pickTime.textContent = Number.isFinite(Date.parse(daily.forecast.kickoff_timestamp)) ? `${new Intl.DateTimeFormat("en-NG", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos", timeZoneName: "short" }).format(new Date(daily.forecast.kickoff_timestamp))} · Nigeria time` : "Scheduled time unavailable";
-        const pickNote = document.createElement("p"); pickNote.className = "panel-footnote"; pickNote.textContent = `Competition: ${daily.forecast.competition || "Unavailable"} · GODMODE remains draft, uncalibrated, and not an approved pick.`;
-        pickSection.append(pickTeams, pickOutcome, pickTime, pickNote);
-      } else { const none = document.createElement("p"); none.className = "fixture-message"; none.textContent = "No eligible GODMODE estimate is available for a Pick of the Day."; pickSection.append(none); }
+      if (dailyPicks.length) {
+        dailyPicks.forEach((daily, index) => {
+          const card = document.createElement("article"); card.className = "kairo-pick-card";
+          const rank = document.createElement("div"); rank.className = "eyebrow small-eyebrow"; rank.textContent = `RESEARCH PICK ${index + 1}`;
+          const pickTeams = document.createElement("h2"); pickTeams.textContent = `${daily.forecast.home_team || "Home team"} vs ${daily.forecast.away_team || "Away team"}`;
+          const pickOutcome = document.createElement("p"); pickOutcome.className = "shadow-model-pick"; pickOutcome.textContent = `${daily.best[0]} · ${(daily.best[1] * 100).toFixed(1)}% model probability`;
+          const pickTime = document.createElement("p"); pickTime.className = "panel-footnote";
+          pickTime.textContent = Number.isFinite(Date.parse(daily.forecast.kickoff_timestamp)) ? `${new Intl.DateTimeFormat("en-NG", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos", timeZoneName: "short" }).format(new Date(daily.forecast.kickoff_timestamp))} · Nigeria time` : "Scheduled time unavailable";
+          const pickNote = document.createElement("p"); pickNote.className = "panel-footnote"; pickNote.textContent = `Competition: ${daily.forecast.competition || "Unavailable"} · GODMODE remains draft, uncalibrated, and not an approved pick.`;
+          card.append(rank, pickTeams, pickOutcome, pickTime, pickNote); pickSection.append(card);
+        });
+      } else { const none = document.createElement("p"); none.className = "fixture-message"; none.textContent = "No eligible GODMODE estimates are available for Picks of the Day."; pickSection.append(none); }
       target.append(pickSection);
       const list = document.createElement("div"); list.className = "sports-fixture-list";
       forecasts.forEach((forecast) => {
