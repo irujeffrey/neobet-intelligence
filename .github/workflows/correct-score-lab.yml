@@ -31,7 +31,19 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 migrations apply neobet-intelligence-db --remote
-      - name: Evaluate historical exact-score probabilities\n        run: node scripts/evaluate-correct-score.mjs\n        env:\n          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}\n          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\n          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95\n      - name: Upload historical evaluation report\n        uses: actions/upload-artifact@v4\n        with:\n          name: neobet-correct-score-evaluation-${{ github.run_id }}\n          path: ${{ runner.temp }}/correct-score-evaluation.json\n          if-no-files-found: error\n      - name: Generate pre-kickoff score distributions
+      - name: Evaluate historical exact-score probabilities
+        run: node scripts/evaluate-correct-score.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Upload historical evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: neobet-correct-score-evaluation-${{ github.run_id }}
+          path: ${{ runner.temp }}/correct-score-evaluation.json
+          if-no-files-found: error
+      - name: Generate pre-kickoff score distributions
         run: node scripts/generate-correct-score-forecasts.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
