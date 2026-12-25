@@ -3,7 +3,7 @@ name: Run GODMODE basketball forecasting
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Sync NeoBet sports data"]
+    workflows: ["Run GODMODE football forecasting"]
     types: [completed]
 
 permissions:

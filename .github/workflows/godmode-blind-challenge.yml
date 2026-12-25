@@ -3,7 +3,7 @@ name: Compare GODMODE against challengers
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Run GODMODE football forecasting", "Run GODMODE basketball forecasting"]
+    workflows: ["Run GODMODE basketball forecasting"]
     types: [completed]
 
 permissions:
