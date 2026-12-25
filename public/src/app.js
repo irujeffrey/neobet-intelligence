@@ -224,6 +224,32 @@
       target.append(updated);
       const forecasts = Array.isArray(result.predictions) ? result.predictions : [];
       if (!forecasts.length) { const empty = document.createElement("p"); empty.className = "fixture-message"; empty.textContent = "No GODMODE forecasts are currently stored."; target.append(empty); return; }
+      const now = Date.now();
+      const ranked = forecasts.map((forecast) => {
+        let payload = {}; try { payload = JSON.parse(forecast.probabilities_json || "{}"); } catch { payload = {}; }
+        const probabilities = Object.entries(payload.probabilities || {}).map(([key, value]) => [key, Number(value)]).filter(([, value]) => Number.isFinite(value));
+        const best = probabilities.sort((a, b) => b[1] - a[1])[0];
+        return { forecast, best };
+      }).filter((item) => item.best).sort((a, b) => {
+        const aFuture = Date.parse(a.forecast.kickoff_timestamp) >= now ? 1 : 0;
+        const bFuture = Date.parse(b.forecast.kickoff_timestamp) >= now ? 1 : 0;
+        return bFuture - aFuture || b.best[1] - a.best[1];
+      });
+      const pickSection = document.createElement("section"); pickSection.className = "page-panel shadow-disclosure kairo-best-pick";
+      const pickHeading = document.createElement("div"); pickHeading.className = "shadow-league-heading";
+      const pickTitle = document.createElement("strong"); pickTitle.textContent = "GODMODE Pick of the Day";
+      const pickBadge = document.createElement("span"); pickBadge.className = "fixture-no-bet shadow-no-bet"; pickBadge.textContent = "RESEARCH LEAN · NO BET";
+      pickHeading.append(pickTitle, pickBadge); pickSection.append(pickHeading);
+      const daily = ranked[0];
+      if (daily) {
+        const pickTeams = document.createElement("h2"); pickTeams.textContent = `${daily.forecast.home_team || "Home team"} vs ${daily.forecast.away_team || "Away team"}`;
+        const pickOutcome = document.createElement("p"); pickOutcome.className = "shadow-model-pick"; pickOutcome.textContent = `${daily.best[0]} · ${(daily.best[1] * 100).toFixed(1)}% model probability`;
+        const pickTime = document.createElement("p"); pickTime.className = "panel-footnote";
+        pickTime.textContent = Number.isFinite(Date.parse(daily.forecast.kickoff_timestamp)) ? `${new Intl.DateTimeFormat("en-NG", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos", timeZoneName: "short" }).format(new Date(daily.forecast.kickoff_timestamp))} · Nigeria time` : "Scheduled time unavailable";
+        const pickNote = document.createElement("p"); pickNote.className = "panel-footnote"; pickNote.textContent = `Competition: ${daily.forecast.competition || "Unavailable"} · GODMODE remains draft, uncalibrated, and not an approved pick.`;
+        pickSection.append(pickTeams, pickOutcome, pickTime, pickNote);
+      } else { const none = document.createElement("p"); none.className = "fixture-message"; none.textContent = "No eligible GODMODE estimate is available for a Pick of the Day."; pickSection.append(none); }
+      target.append(pickSection);
       const list = document.createElement("div"); list.className = "sports-fixture-list";
       forecasts.forEach((forecast) => {
         let payload = {}; try { payload = JSON.parse(forecast.probabilities_json || "{}"); } catch { payload = {}; }
@@ -231,7 +257,8 @@
         const best = probabilities.sort((a, b) => b[1] - a[1])[0];
         const card = document.createElement("article"); card.className = "fixture-card";
         const title = document.createElement("strong"); title.textContent = `${forecast.home_team || "Home team"} vs ${forecast.away_team || "Away team"}`;
-        const detail = document.createElement("small"); detail.textContent = `${forecast.competition || "Competition unavailable"} · ${forecast.sport} · ${forecast.fixture_status || "scheduled"}`;
+        const kickoff = Number.isFinite(Date.parse(forecast.kickoff_timestamp)) ? new Intl.DateTimeFormat("en-NG", { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos", timeZoneName: "short" }).format(new Date(forecast.kickoff_timestamp)) : "Scheduled time unavailable";
+        const detail = document.createElement("small"); detail.textContent = `${forecast.competition || "Competition unavailable"} · ${forecast.sport} · ${forecast.fixture_status || "scheduled"} · ${kickoff}`;
         const prediction = document.createElement("p"); prediction.className = "panel-copy"; prediction.textContent = `Leading estimate: ${best ? `${best[0]} ${(best[1] * 100).toFixed(1)}%` : "Unavailable"}`;
         const safeguard = document.createElement("small"); safeguard.className = "panel-footnote"; safeguard.textContent = `GODMODE · ${forecast.model_id} · ${forecast.decision || "NO BET"} · ${forecast.status || "draft"} · uncalibrated`;
         card.append(title, detail, prediction, safeguard); list.append(card);
