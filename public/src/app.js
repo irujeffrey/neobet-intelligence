@@ -1062,20 +1062,23 @@
       const predictionTotal = (health.predictions || []).reduce((sum, row) => sum + Number(row.total || 0), 0);
       observed.textContent = `Observed data: ${history.total || 0} historical matches across ${history.competitions || 0} competitions · ${fixtureTotal} fixtures · ${predictionTotal} prediction rows. No missing values are replaced with fake status.`;
       panel.append(list, observed);
-      const godmodePanel = content.querySelector("#godmode-status-panel");
-      if (godmodePanel) {
-        try {
-          const response = await fetch("/api/godmode/status", { cache: "no-store" });
-          const godmode = await response.json();
-          const counts = godmode.counts || {};
-          const summary = document.createElement("p"); summary.className = "panel-copy";
-          summary.textContent = `Models ${counts.models || 0} · forecasts ${counts.forecasts || 0} · evaluations ${counts.evaluations || 0} · autopsies ${counts.autopsies || 0} · decision reports ${counts.decisions || 0}.`;
-          const safety = document.createElement("p"); safety.className = "panel-footnote";
-          safety.textContent = `GODMODE is ${godmode.status || "UNAVAILABLE"}. Every decision remains ${godmode.safeguards?.decision || "NO BET"}, ${godmode.safeguards?.status || "draft"}, and uncalibrated. Publication and automatic approval are blocked.`;
-          godmodePanel.replaceChildren(godmodePanel.firstElementChild, summary, safety);
-        } catch { godmodePanel.innerHTML = "<div class=\"eyebrow small-eyebrow\">GODMODE RESEARCH</div><h2>Research status unavailable</h2><p class=\"panel-footnote\">The research status endpoint could not be reached. No publication state is inferred.</p>"; }
-      }
-      content.replaceChildren(heading, panel, ...(godmodePanel ? [godmodePanel] : []));
+      const godmodePanel = document.createElement("section");
+      godmodePanel.className = "page-panel";
+      godmodePanel.id = "godmode-status-panel";
+      godmodePanel.innerHTML = '<div class="panel-heading"><div><div class="eyebrow small-eyebrow">GODMODE RESEARCH</div><h2>Independent research pipeline</h2></div></div><p class="fixture-message">Loading GODMODE status…</p>';
+      try {
+        const response = await fetch("/api/godmode/status", { cache: "no-store" });
+        const godmode = await response.json();
+        const counts = godmode.counts || {};
+        const title = godmodePanel.querySelector("h2");
+        const summary = document.createElement("p"); summary.className = "panel-copy";
+        summary.textContent = `Models ${counts.models || 0} · forecasts ${counts.forecasts || 0} · evaluations ${counts.evaluations || 0} · autopsies ${counts.autopsies || 0} · decision reports ${counts.decisions || 0}.`;
+        const safety = document.createElement("p"); safety.className = "panel-footnote";
+        safety.textContent = `GODMODE is ${godmode.status || "UNAVAILABLE"}. Every decision remains ${godmode.safeguards?.decision || "NO BET"}, ${godmode.safeguards?.status || "draft"}, and uncalibrated. Publication and automatic approval are blocked.`;
+        godmodePanel.replaceChildren(godmodePanel.firstElementChild, summary, safety);
+        if (title) title.textContent = "Independent research pipeline";
+      } catch { godmodePanel.innerHTML = "<div class=\"eyebrow small-eyebrow\">GODMODE RESEARCH</div><h2>Research status unavailable</h2><p class=\"panel-footnote\">The research status endpoint could not be reached. No publication state is inferred.</p>"; }
+      content.replaceChildren(heading, panel, godmodePanel);
     } catch { content.replaceChildren(heading, pagePanel("Operations unavailable", "The health service could not be reached.")); }
   }
 

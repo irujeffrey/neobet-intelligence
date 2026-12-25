@@ -9,6 +9,7 @@ test("GODMODE dashboard status is read-only and visibly preserves safeguards", (
   assert.match(worker, /automatic_approval: false/);
   assert.match(worker, /publication: "blocked"/);
   assert.match(app, /fetch\("\/api\/godmode\/status"/);
+  assert.match(app, /godmodePanel = document\.createElement\("section"\)/);
   assert.match(app, /NO BET/);
   assert.match(app, /automatic approval are blocked/);
 });
