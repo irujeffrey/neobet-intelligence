@@ -95,6 +95,10 @@ export function predictCorrectScore(model, homeTeam, awayTeam, options = {}) {
   if (!model || !homeTeam || !awayTeam || homeTeam === awayTeam) {
     return { status: "NO_BET", reason: "Valid model and two distinct teams are required.", scorelines: [] };
   }
+  if (model.trainingRows < 30) {
+    return { status: "NO_BET", reason: "Fewer than 30 prior matches are available for this competition.",
+      trainingRows: model.trainingRows, scorelines: [], distribution: [] };
+  }
   const home = model.rates.get(homeTeam) || {};
   const away = model.rates.get(awayTeam) || {};
   const lambdaHome = Math.max(0.05, Math.min(4.5, model.leagueHome * (home.homeAttack || 1) * (away.awayDefence || 1)));
@@ -112,10 +116,9 @@ export function predictCorrectScore(model, homeTeam, awayTeam, options = {}) {
   if (!Number.isFinite(mass) || mass <= 0) return { status: "NO_BET", reason: "Score probability mass is invalid.", scorelines: [] };
   const distribution = raw.map((item) => ({ ...item, probability: item.probability / mass }));
   const scorelines = [...distribution].sort((a, b) => b.probability - a.probability).slice(0, 5);
-  const enoughHistory = model.trainingRows >= 30;
   return {
-    status: enoughHistory ? "EXPERIMENTAL_NO_BET" : "NO_BET",
-    reason: enoughHistory ? "Uncalibrated research forecast; not an approved bet." : "Fewer than 30 prior matches are available for this competition.",
+    status: "EXPERIMENTAL_NO_BET",
+    reason: "Uncalibrated research forecast; not an approved bet.",
     expectedGoals: { home: lambdaHome, away: lambdaAway },
     rho: model.rho,
     trainingRows: model.trainingRows,
