@@ -164,6 +164,26 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/godmode/health") {
+    if (!env.DB) return json({ system: "GODMODE", status: "UNAVAILABLE", reason: "Database is not configured." }, 503);
+    try {
+      const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('godmode_model_registry', 'godmode_runs', 'godmode_forecasts')").all();
+      const names = new Set((tables.results || []).map((row) => row.name));
+      const required = ["godmode_model_registry", "godmode_runs", "godmode_forecasts"];
+      if (required.some((table) => !names.has(table))) return json({ system: "GODMODE", status: "FOUNDATION_PENDING", required_tables: required, present_tables: [...names], safeguards: { draft_only: true, no_bet: true, calibrated: false } }, 503);
+      const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM godmode_model_registry WHERE status = 'experimental'").first();
+      return json({ system: "GODMODE", status: "FOUNDATION_READY", models_registered: Number(count?.total || 0), publication_status: "no public forecasts; foundation only", safeguards: { draft_only: true, no_bet: true, calibrated: false, independent_namespace: true } });
+    } catch { return json({ system: "GODMODE", status: "UNAVAILABLE", reason: "GODMODE foundation tables could not be read." }, 503); }
+  }
+
+  if (url.pathname === "/api/godmode/models") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    try {
+      const rows = await env.DB.prepare("SELECT id, sport, model_name, version, family, implementation_status, calibration_status, status, created_at FROM godmode_model_registry WHERE status = 'experimental' ORDER BY sport, id").all();
+      return json({ generated_at: new Date().toISOString(), system: "GODMODE", models: rows.results || [], publication_status: "research registry only; no forecasts are published" });
+    } catch { return json({ error: "GODMODE foundation tables are not available" }, 503); }
+  }
+
   if (url.pathname === "/api/system-health") {
     const health = await buildSystemHealth(env);
     return json(health, health.overall_status === "UNAVAILABLE" ? 503 : 200);

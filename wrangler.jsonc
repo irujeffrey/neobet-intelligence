@@ -5,6 +5,7 @@
   "compatibility_date": "2026-11-06",
   "vars": {
     "BASKETBALL_PUBLIC_EXPERIMENT_LICENSE": "disabled",
+    "GODMODE_STATUS": "foundation",
 
   },
   "d1_databases": [

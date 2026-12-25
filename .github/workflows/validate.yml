@@ -58,6 +58,8 @@ jobs:
           node --check scripts/models/neobet/engines.mjs
           node --check scripts/models/kairo/registry.mjs
           node --check scripts/models/kairo/engines.mjs
+          node --check scripts/models/godmode/registry.mjs
+          node --check scripts/godmode-foundation-contract.test.mjs
           node --check scripts/generate-neobet-model-lab-predictions.mjs
           node --check scripts/generate-kairo-model-lab-predictions.mjs
           node --check scripts/verify-independent-model-labs.mjs
@@ -65,7 +67,7 @@ jobs:
           node --check scripts/evaluate-kairo-model-lab.mjs
 
       - name: Test workflow contract and dynamic competition discovery
-        run: node --test scripts/import-football-history-contract.test.mjs scripts/picks-of-the-day-contract.test.mjs scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs scripts/evaluate-kairo-football-contract.test.mjs scripts/kairo-prospective-shadow-contract.test.mjs scripts/kairo-neobet-prospective-contract.test.mjs scripts/model-lab-engines.test.mjs scripts/independent-model-lab-contract.test.mjs
+        run: node --test scripts/import-football-history-contract.test.mjs scripts/picks-of-the-day-contract.test.mjs scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs scripts/evaluate-kairo-football-contract.test.mjs scripts/kairo-prospective-shadow-contract.test.mjs scripts/kairo-neobet-prospective-contract.test.mjs scripts/model-lab-engines.test.mjs scripts/independent-model-lab-contract.test.mjs scripts/godmode-foundation-contract.test.mjs
 
       - name: Check the website responds
         shell: bash
