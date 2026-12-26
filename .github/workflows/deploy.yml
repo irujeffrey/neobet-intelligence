@@ -68,3 +68,12 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+ 
+      - name: Smoke-test deployed Correct Score API
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://neobet-intelligence.irujeffrey.workers.dev"
+          curl --fail --silent --show-error "$BASE_URL/api/health" > "$RUNNER_TEMP/neobet-health.json"
+          curl --fail --silent --show-error "$BASE_URL/api/correct-score?limit=5" > "$RUNNER_TEMP/correct-score-api.json"
+          node -e 'const fs=require("node:fs"); JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const result=JSON.parse(fs.readFileSync(process.argv[2],"utf8")); if(result.decision!=="NO BET" || !Array.isArray(result.forecasts)) throw new Error("Correct Score API response contract failed"); console.log("Correct Score API is live; forecast rows:",result.forecasts.length,"decision:",result.decision);' "$RUNNER_TEMP/neobet-health.json" "$RUNNER_TEMP/correct-score-api.json"
