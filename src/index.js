@@ -497,6 +497,36 @@ async function api(request, env, url) {
     }
   }
 
+  if (url.pathname === "/api/correct-score/performance") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    try {
+      const [summary, recent] = await Promise.all([
+        env.DB.prepare(`SELECT model_version, COUNT(*) AS settled_matches,
+          AVG(top1_hit) AS top1_rate, AVG(top3_hit) AS top3_coverage, AVG(top5_hit) AS top5_coverage,
+          MAX(settled_at) AS latest_settlement
+          FROM correct_score_performance GROUP BY model_version ORDER BY model_version`).all(),
+        env.DB.prepare(`SELECT p.model_version, f.scheduled_at, competition.name AS competition,
+          home.name AS home_team, away.name AS away_team,
+          p.actual_home_goals, p.actual_away_goals, p.top1_hit, p.top3_hit, p.top5_hit, p.settled_at
+          FROM correct_score_performance p
+          JOIN fixtures f ON f.id = p.fixture_id
+          LEFT JOIN competitions competition ON competition.id = f.competition_id
+          JOIN teams home ON home.id = f.home_team_id
+          JOIN teams away ON away.id = f.away_team_id
+          ORDER BY p.settled_at DESC LIMIT 30`).all(),
+      ]);
+      return json({
+        generated_at: new Date().toISOString(),
+        tracking_status: "prospective; only forecasts stored before kickoff and fixtures marked finished with complete scores are counted",
+        publication_status: "draft/no_bet; performance tracking does not approve betting",
+        models: summary.results || [],
+        recent_results: recent.results || [],
+      });
+    } catch {
+      return json({ error: "Correct Score performance tracker is not initialized; apply migration 0022." }, 503);
+    }
+  }
+
   if (url.pathname === "/api/fixtures") {
     const basketballPublicApproved = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
     const requestedSport = url.searchParams.get("sport");
