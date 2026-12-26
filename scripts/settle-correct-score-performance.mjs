@@ -28,9 +28,9 @@ for (const row of rows) {
   settled += 1;
 }
 const output = path.join(outputDir, "correct-score-performance.sql");
-fs.writeFileSync(output, `${statements.length ? statements.join("\\n") : "SELECT 1;"}\\n`, { encoding: "utf8", mode: 0o600 });
+fs.writeFileSync(output, `${statements.length ? statements.join("\n") : "SELECT 1;"}\n`, { encoding: "utf8", mode: 0o600 });
 const summary = { eligible_finished_forecasts: rows.length, settled, publication: "performance_tracking_only/no_bet" };
-fs.writeFileSync(path.join(outputDir, "correct-score-performance-summary.json"), `${JSON.stringify(summary, null, 2)}\\n`, { encoding: "utf8", mode: 0o600 });
+fs.writeFileSync(path.join(outputDir, "correct-score-performance-summary.json"), `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 console.log(JSON.stringify(summary, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-  `## Correct Score prospective tracking\\n\\n- Finished forecasts eligible: ${rows.length}\\n- Results recorded: ${settled}\\n- Only finished fixtures with complete scores are included.\\n- Publication remains draft / NO BET.\\n`);
+  `## Correct Score prospective tracking\n\n- Finished forecasts eligible: ${rows.length}\n- Results recorded: ${settled}\n- Only finished fixtures with complete scores are included.\n- Publication remains draft / NO BET.\n`);
