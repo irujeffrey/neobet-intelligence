@@ -16,10 +16,10 @@
     const competitions = [...new Set(allRows.map((row) => row.competition).filter(Boolean))].sort();
     const rows = allRows.filter((row) => selectedCompetition === "all" || row.competition === selectedCompetition);
     content.innerHTML = `<div class="correct-score-shell">
-      <div class="correct-score-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> INDEPENDENT FOOTBALL MODEL</div><h1>Correct Score<span class="title-period">.</span></h1><p class="subhead">Probability-ranked exact scorelines from historical goal patterns.</p><p class="correct-score-note">Experimental research only. Every forecast is uncalibrated and marked NO BET. Probabilities describe uncertainty; no exact score is guaranteed.</p></div><span class="page-status">DIXON–COLES · V1.0.0</span></div>
-      <section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">UPCOMING FIXTURES</div><h2>Top five scorelines</h2></div><div class="correct-score-toolbar"><select id="correct-score-competition" aria-label="Filter competition"><option value="all">All competitions</option>${competitions.map((name) => `<option value="${esc(name)}" ${name === selectedCompetition ? "selected" : ""}>${esc(name)}</option>`).join("")}</select><button class="button button-quiet" type="button" id="correct-score-refresh">↻ Refresh</button></div></div><div class="correct-score-list" aria-live="polite">${rows.length ? rows.map(card).join("") : '<div class="correct-score-empty">No eligible correct-score forecasts are currently available. The model will not invent fixtures or substitute unsupported statistics. Check again after the next successful history and fixture run.</div>'}</div></section>
-      <section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">PROSPECTIVE TRACK RECORD</div><h2>Real-world results</h2></div><span class="page-status">SETTLED ONLY</span></div>${performance?.models?.length ? performance.models.map((model) => `<div class="correct-score-performance-grid"><div><strong>${Number(model.settled_matches || 0)}</strong><span>Settled matches</span></div><div><strong>${(Number(model.top1_rate || 0) * 100).toFixed(1)}%</strong><span>Top-1 exact score</span></div><div><strong>${(Number(model.top3_coverage || 0) * 100).toFixed(1)}%</strong><span>Top-3 coverage</span></div><div><strong>${(Number(model.top5_coverage || 0) * 100).toFixed(1)}%</strong><span>Top-5 coverage</span></div></div>`).join("") : '<p class="correct-score-note">No settled prospective results have been recorded yet. This is expected until a forecasted fixture finishes and a complete final score is verified.</p>'}<p class="correct-score-foot">Only forecasts recorded before kickoff are counted. Postponed, abandoned, incomplete and unverified fixtures are excluded. Historical holdout metrics are reported separately.</p></section>
-      <section class="page-panel"><div class="eyebrow small-eyebrow">MODEL METHOD</div><h2>How probabilities are estimated</h2><p class="correct-score-note">Competition-specific historical results, recency weighting, venue-aware attack and defence rates, shrinkage for limited samples, Poisson goal probabilities and a Dixon–Coles adjustment for low-scoring results. Only matches strictly before the fixture date are used.</p><p class="correct-score-foot">Model quality is evaluated chronologically. Historical test results are not proof of future accuracy.</p></section>
+      <div class="correct-score-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> FOOTBALL SCORE ESTIMATES</div><h1>Correct Score<span class="title-period">.</span></h1><p class="subhead">See the scores our system considers most possible for each match.</p><p class="correct-score-note">These are experimental estimates, not promises. Football is unpredictable. This feature is for information only — <strong>NO BET</strong>.</p></div><span class="page-status">EXPERIMENTAL · NO BET</span></div>
+      <section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">MATCHES COMING UP</div><h2>What could the final score be?</h2></div><div class="correct-score-toolbar"><select id="correct-score-competition" aria-label="Filter competition"><option value="all">All competitions</option>${competitions.map((name) => `<option value="${esc(name)}" ${name === selectedCompetition ? "selected" : ""}>${esc(name)}</option>`).join("")}</select><button class="button button-quiet" type="button" id="correct-score-refresh">↻ Refresh</button></div></div><div class="correct-score-list" aria-live="polite">${rows.length ? rows.map(card).join("") : '<div class="correct-score-empty">There are no reliable score estimates to show right now. We will show matches when enough trustworthy information is available. We will not make up a score.</div>'}</div></section>
+      <section class="page-panel"><div class="eyebrow small-eyebrow">OUR TRACK RECORD</div><h2>How often have our score suggestions been right?</h2>${performance?.models?.length ? performance.models.map((model) => `<div class="correct-score-performance-grid"><div><strong>${Number(model.settled_matches || 0)}</strong><span>Matches with verified final scores</span></div><div><strong>${(Number(model.top1_rate || 0) * 100).toFixed(1)}%</strong><span>Exact first suggestion was right</span></div><div><strong>${(Number(model.top3_coverage || 0) * 100).toFixed(1)}%</strong><span>Actual score appeared in our first 3</span></div><div><strong>${(Number(model.top5_coverage || 0) * 100).toFixed(1)}%</strong><span>Actual score appeared in our first 5</span></div></div>`).join("") : '<p class="correct-score-note">We have not yet recorded completed matches for this live track record. We will publish results only after matches finish and their scores are verified.</p>'}<p class="correct-score-foot">Only estimates saved before kick-off are counted. Postponed, abandoned or unverified matches are left out. Past results do not guarantee future results.</p></section>
+      <section class="page-panel correct-score-help"><div class="eyebrow small-eyebrow">HOW TO READ THIS PAGE</div><h2>What do the percentages mean?</h2><p>A percentage is the system’s estimated chance of that exact score happening. For example, <strong>20%</strong> means roughly a 1-in-5 estimated chance — not a promise and not a measure of certainty.</p><p><strong>Most likely score:</strong> the single score with the highest estimate.</p><p><strong>Other possible scores:</strong> the next four scores, ranked from higher to lower estimated chance.</p><p><strong>Why these scores?</strong> Estimates are based on the teams’ available past match results and scoring patterns. The system only shows an estimate when the available information meets its minimum quality checks.</p></section>
     </div>`;
     const filter = content.querySelector("#correct-score-competition");
     if (filter) filter.addEventListener("change", () => { selectedCompetition = filter.value; render(); });
@@ -30,28 +30,31 @@
   function card(row) {
     let scores = [];
     try { scores = JSON.parse(row.top_scorelines_json || "[]"); } catch { scores = []; }
-    const lines = scores.slice(0, 5).map((item) => `<div class="correct-score-line"><span class="correct-score-value">${Number(item.home)}–${Number(item.away)}</span><span class="correct-score-prob">${pct(item.probability)}</span></div>`).join("");
-    const date = row.scheduled_at ? new Date(row.scheduled_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Kickoff time unavailable";
-    return `<article class="correct-score-card"><div class="correct-score-match"><div><div class="correct-score-teams">${esc(row.home_team)} <span class="muted">vs</span> ${esc(row.away_team)}</div><div class="correct-score-meta">${esc(row.competition || "Competition unavailable")} · ${esc(date)}</div></div><span class="correct-score-badge">EXPERIMENTAL · NO BET</span></div><div class="correct-score-lines">${lines || '<div class="correct-score-empty">No score distribution stored.</div>'}</div><div class="correct-score-foot"><span>Expected goals: ${Number(row.expected_home_goals).toFixed(2)} – ${Number(row.expected_away_goals).toFixed(2)}</span><span>Prior matches: ${Number(row.training_rows || 0)} · Model v1.0.0</span></div></article>`;
+    const valid = scores.slice(0, 5).filter((item) => Number.isFinite(Number(item.home)) && Number.isFinite(Number(item.away)) && Number.isFinite(Number(item.probability)));
+    const first = valid[0];
+    const otherScores = valid.slice(1).map((item, index) => `<div class="correct-score-line"><span class="correct-score-rank">Option ${index + 2}</span><span class="correct-score-value">${Number(item.home)}–${Number(item.away)}</span><span class="correct-score-prob">${pct(item.probability)} estimated chance</span></div>`).join("");
+    const date = row.scheduled_at ? new Date(row.scheduled_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Kick-off time unavailable";
+    const firstScore = first ? `<div class="correct-score-featured"><div><span class="correct-score-featured-label">MOST LIKELY SCORE</span><strong>${Number(first.home)} – ${Number(first.away)}</strong></div><span class="correct-score-featured-prob">${pct(first.probability)}<small>estimated chance</small></span></div>` : '<div class="correct-score-empty">No score estimates are available for this match.</div>';
+    return `<article class="correct-score-card"><div class="correct-score-match"><div><div class="correct-score-teams">${esc(row.home_team)} <span class="muted">vs</span> ${esc(row.away_team)}</div><div class="correct-score-meta">${esc(row.competition || "Competition unavailable")} · ${esc(date)}</div></div><span class="correct-score-badge">NO BET · INFORMATION ONLY</span></div>${firstScore}${otherScores ? `<div class="correct-score-other-title">Other possible scores</div><div class="correct-score-lines">${otherScores}</div>` : ""}<p class="correct-score-foot">These are estimates based on available past results. The actual score may be different.</p></article>`;
   }
 
   async function load() {
     const content = document.getElementById("page-content");
     if (!content) return;
-    content.innerHTML = '<section class="page-panel"><p class="fixture-message">Loading Correct Score Lab forecasts…</p></section>';
+    content.innerHTML = '<section class="page-panel"><p class="fixture-message">Loading score estimates…</p></section>';
     try {
       const [response, performanceResponse] = await Promise.all([
         fetch("/api/correct-score?limit=200", { cache: "no-store" }),
         fetch("/api/correct-score/performance", { cache: "no-store" }),
       ]);
-      if (!response.ok) throw new Error("Correct Score forecasts are not available yet.");
+      if (!response.ok) throw new Error("Score estimates are temporarily unavailable.");
       const payload = await response.json();
       allRows = Array.isArray(payload.forecasts) ? payload.forecasts : [];
       performance = performanceResponse.ok ? await performanceResponse.json() : null;
       loaded = true;
       render();
     } catch (error) {
-      content.innerHTML = `<section class="page-panel"><h2>Correct Score Lab</h2><div class="correct-score-empty">${esc(error.message)} Forecasts remain unavailable until the dedicated database migration and scheduled model run have completed.</div><button class="button button-quiet" id="correct-score-retry" type="button">↻ Retry</button></section>`;
+      content.innerHTML = `<section class="page-panel"><h2>Correct Score Lab</h2><div class="correct-score-empty">${esc(error.message)} Please try again later. We will not display made-up fixtures or scores.</div><button class="button button-quiet" id="correct-score-retry" type="button">↻ Try again</button></section>`;
       content.querySelector("#correct-score-retry")?.addEventListener("click", () => { loaded = false; load(); });
     }
   }
@@ -73,10 +76,7 @@
     event.stopImmediatePropagation();
     openPage();
   }, true);
-
-  window.addEventListener("hashchange", () => {
-    if (location.hash === "#correct-score") openPage(false);
-  });
+  window.addEventListener("hashchange", () => { if (location.hash === "#correct-score") openPage(false); });
   document.addEventListener("DOMContentLoaded", () => {
     const sidebar = document.querySelector(".nav-list");
     if (!sidebar || nav()) return;
