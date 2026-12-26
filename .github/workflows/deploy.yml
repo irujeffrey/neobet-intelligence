@@ -37,10 +37,11 @@ jobs:
           node --check scripts/models/correct-score.mjs
           node --check scripts/generate-correct-score-forecasts.mjs
           node --check scripts/evaluate-correct-score.mjs
+          node --check scripts/settle-correct-score-performance.mjs
           node --check src/index.js
           node --check scripts/create-daily-pick.mjs
           node --check scripts/verify-daily-pick.mjs
-          node --test scripts/picks-of-the-day-contract.test.mjs scripts/models/correct-score.test.mjs
+          node --test scripts/picks-of-the-day-contract.test.mjs scripts/models/correct-score.test.mjs scripts/correct-score-performance.test.mjs
 
       - name: Detect migration changes
         id: migrations
@@ -76,4 +77,5 @@ jobs:
           BASE_URL="https://neobet-intelligence.irujeffrey.workers.dev"
           curl --fail --silent --show-error "$BASE_URL/api/health" > "$RUNNER_TEMP/neobet-health.json"
           curl --fail --silent --show-error "$BASE_URL/api/correct-score?limit=5" > "$RUNNER_TEMP/correct-score-api.json"
-          node -e 'const fs=require("node:fs"); JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const result=JSON.parse(fs.readFileSync(process.argv[2],"utf8")); if(result.decision!=="NO BET" || !Array.isArray(result.forecasts)) throw new Error("Correct Score API response contract failed"); console.log("Correct Score API is live; forecast rows:",result.forecasts.length,"decision:",result.decision);' "$RUNNER_TEMP/neobet-health.json" "$RUNNER_TEMP/correct-score-api.json"
+          curl --fail --silent --show-error "$BASE_URL/api/correct-score/performance" > "$RUNNER_TEMP/correct-score-performance-api.json"
+          node -e 'const fs=require("node:fs"); JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const result=JSON.parse(fs.readFileSync(process.argv[2],"utf8")); const performance=JSON.parse(fs.readFileSync(process.argv[3],"utf8")); if(result.decision!=="NO BET" || !Array.isArray(result.forecasts)) throw new Error("Correct Score API response contract failed"); if(!Array.isArray(performance.models)||!Array.isArray(performance.recent_results)) throw new Error("Correct Score performance API response contract failed"); console.log("Correct Score APIs are live; forecast rows:",result.forecasts.length,"settled model versions:",performance.models.length,"decision:",result.decision);' "$RUNNER_TEMP/neobet-health.json" "$RUNNER_TEMP/correct-score-api.json" "$RUNNER_TEMP/correct-score-performance-api.json"

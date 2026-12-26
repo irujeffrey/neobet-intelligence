@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
       - name: Run Correct Score Lab unit tests
-        run: node --test scripts/models/correct-score.test.mjs
+        run: node --test scripts/models/correct-score.test.mjs scripts/correct-score-performance.test.mjs
       - name: Apply isolated Correct Score migration
         uses: cloudflare/wrangler-action@v4
         with:
@@ -60,6 +60,24 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/correct-score-forecasts.sql
+      - name: Settle prospective finished results
+        run: node scripts/settle-correct-score-performance.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: efb484b0-ea00-49c8-9955-165b1f003b95
+      - name: Persist prospective performance results
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute neobet-intelligence-db --remote --file ${{ runner.temp }}/correct-score-performance.sql
+      - name: Upload performance tracking report
+        uses: actions/upload-artifact@v4
+        with:
+          name: neobet-correct-score-performance-${{ github.run_id }}
+          path: ${{ runner.temp }}/correct-score-performance-summary.json
+          if-no-files-found: error
       - name: Upload generation report
         uses: actions/upload-artifact@v4
         with:

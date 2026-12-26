@@ -4,6 +4,7 @@
   const title = "Correct Score Lab";
   let loaded = false;
   let allRows = [];
+  let performance = null;
   let selectedCompetition = "all";
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
   const pct = (value) => `${(Number(value) * 100).toFixed(1)}%`;
@@ -17,6 +18,7 @@
     content.innerHTML = `<div class="correct-score-shell">
       <div class="correct-score-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> INDEPENDENT FOOTBALL MODEL</div><h1>Correct Score<span class="title-period">.</span></h1><p class="subhead">Probability-ranked exact scorelines from historical goal patterns.</p><p class="correct-score-note">Experimental research only. Every forecast is uncalibrated and marked NO BET. Probabilities describe uncertainty; no exact score is guaranteed.</p></div><span class="page-status">DIXON–COLES · V1.0.0</span></div>
       <section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">UPCOMING FIXTURES</div><h2>Top five scorelines</h2></div><div class="correct-score-toolbar"><select id="correct-score-competition" aria-label="Filter competition"><option value="all">All competitions</option>${competitions.map((name) => `<option value="${esc(name)}" ${name === selectedCompetition ? "selected" : ""}>${esc(name)}</option>`).join("")}</select><button class="button button-quiet" type="button" id="correct-score-refresh">↻ Refresh</button></div></div><div class="correct-score-list" aria-live="polite">${rows.length ? rows.map(card).join("") : '<div class="correct-score-empty">No eligible correct-score forecasts are currently available. The model will not invent fixtures or substitute unsupported statistics. Check again after the next successful history and fixture run.</div>'}</div></section>
+      <section class="page-panel"><div class="panel-heading"><div><div class="eyebrow small-eyebrow">PROSPECTIVE TRACK RECORD</div><h2>Real-world results</h2></div><span class="page-status">SETTLED ONLY</span></div>${performance?.models?.length ? performance.models.map((model) => `<div class="correct-score-performance-grid"><div><strong>${Number(model.settled_matches || 0)}</strong><span>Settled matches</span></div><div><strong>${(Number(model.top1_rate || 0) * 100).toFixed(1)}%</strong><span>Top-1 exact score</span></div><div><strong>${(Number(model.top3_coverage || 0) * 100).toFixed(1)}%</strong><span>Top-3 coverage</span></div><div><strong>${(Number(model.top5_coverage || 0) * 100).toFixed(1)}%</strong><span>Top-5 coverage</span></div></div>`).join("") : '<p class="correct-score-note">No settled prospective results have been recorded yet. This is expected until a forecasted fixture finishes and a complete final score is verified.</p>'}<p class="correct-score-foot">Only forecasts recorded before kickoff are counted. Postponed, abandoned, incomplete and unverified fixtures are excluded. Historical holdout metrics are reported separately.</p></section>
       <section class="page-panel"><div class="eyebrow small-eyebrow">MODEL METHOD</div><h2>How probabilities are estimated</h2><p class="correct-score-note">Competition-specific historical results, recency weighting, venue-aware attack and defence rates, shrinkage for limited samples, Poisson goal probabilities and a Dixon–Coles adjustment for low-scoring results. Only matches strictly before the fixture date are used.</p><p class="correct-score-foot">Model quality is evaluated chronologically. Historical test results are not proof of future accuracy.</p></section>
     </div>`;
     const filter = content.querySelector("#correct-score-competition");
@@ -38,10 +40,14 @@
     if (!content) return;
     content.innerHTML = '<section class="page-panel"><p class="fixture-message">Loading Correct Score Lab forecasts…</p></section>';
     try {
-      const response = await fetch("/api/correct-score?limit=200", { cache: "no-store" });
+      const [response, performanceResponse] = await Promise.all([
+        fetch("/api/correct-score?limit=200", { cache: "no-store" }),
+        fetch("/api/correct-score/performance", { cache: "no-store" }),
+      ]);
       if (!response.ok) throw new Error("Correct Score forecasts are not available yet.");
       const payload = await response.json();
       allRows = Array.isArray(payload.forecasts) ? payload.forecasts : [];
+      performance = performanceResponse.ok ? await performanceResponse.json() : null;
       loaded = true;
       render();
     } catch (error) {
