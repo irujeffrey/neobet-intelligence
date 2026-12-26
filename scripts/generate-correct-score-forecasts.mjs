@@ -41,7 +41,7 @@ for (const fixture of fixtures) {
   prepared += 1;
 }
 const output = path.join(outputDir, "correct-score-forecasts.sql");
-fs.writeFileSync(output, `${statements.join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
+fs.writeFileSync(output, `${statements.length ? statements.join("\n") : "SELECT 1;"}\n`, { encoding: "utf8", mode: 0o600 });
 const summary = { model_version: MODEL_VERSION, fixtures_seen: fixtures.length, forecasts_prepared: prepared,
   skipped, skip_reasons: reasons, history_rows: history.length, publication: "draft/no_bet/uncalibrated" };
 fs.writeFileSync(path.join(outputDir, "correct-score-summary.json"), `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
