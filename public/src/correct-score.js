@@ -3,7 +3,8 @@
   const PAGE = "correct-score";
   const title = "Correct Score Lab";
   let loaded = false;
-  let allRows = [];\n  let performance = null;
+  let allRows = [];
+  let performance = null;
   let selectedCompetition = "all";
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
   const pct = (value) => `${(Number(value) * 100).toFixed(1)}%`;
@@ -39,10 +40,14 @@
     if (!content) return;
     content.innerHTML = '<section class="page-panel"><p class="fixture-message">Loading Correct Score Lab forecasts…</p></section>';
     try {
-      const response = await fetch("/api/correct-score?limit=200", { cache: "no-store" });
+      const [response, performanceResponse] = await Promise.all([
+        fetch("/api/correct-score?limit=200", { cache: "no-store" }),
+        fetch("/api/correct-score/performance", { cache: "no-store" }),
+      ]);
       if (!response.ok) throw new Error("Correct Score forecasts are not available yet.");
       const payload = await response.json();
       allRows = Array.isArray(payload.forecasts) ? payload.forecasts : [];
+      performance = performanceResponse.ok ? await performanceResponse.json() : null;
       loaded = true;
       render();
     } catch (error) {
