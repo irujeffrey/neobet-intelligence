@@ -33,10 +33,14 @@ jobs:
       - name: Validate deployed JavaScript and Picks of the Day contract
         run: |
           node --check public/src/app.js
+          node --check public/src/correct-score.js
+          node --check scripts/models/correct-score.mjs
+          node --check scripts/generate-correct-score-forecasts.mjs
+          node --check scripts/evaluate-correct-score.mjs
           node --check src/index.js
           node --check scripts/create-daily-pick.mjs
           node --check scripts/verify-daily-pick.mjs
-          node --test scripts/picks-of-the-day-contract.test.mjs
+          node --test scripts/picks-of-the-day-contract.test.mjs scripts/models/correct-score.test.mjs
 
       - name: Detect migration changes
         id: migrations

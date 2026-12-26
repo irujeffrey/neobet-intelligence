@@ -25,6 +25,11 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check public/src/app.js
+          node --check public/src/correct-score.js
+          node --check scripts/models/correct-score.mjs
+          node --check scripts/models/correct-score.test.mjs
+          node --check scripts/generate-correct-score-forecasts.mjs
+          node --check scripts/evaluate-correct-score.mjs
           node --check scripts/create-daily-pick.mjs
           node --check scripts/verify-daily-pick.mjs
           node --check scripts/picks-of-the-day-contract.test.mjs
@@ -90,7 +95,7 @@ jobs:
           node --check scripts/evaluate-kairo-model-lab.mjs
 
       - name: Test workflow contract and dynamic competition discovery
-        run: node --test scripts/import-football-history-contract.test.mjs scripts/picks-of-the-day-contract.test.mjs scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs scripts/evaluate-kairo-football-contract.test.mjs scripts/kairo-prospective-shadow-contract.test.mjs scripts/kairo-neobet-prospective-contract.test.mjs scripts/model-lab-engines.test.mjs scripts/independent-model-lab-contract.test.mjs scripts/godmode-foundation-contract.test.mjs scripts/godmode-football-model.test.mjs scripts/godmode-basketball-model.test.mjs scripts/godmode-blind-challenge-contract.test.mjs scripts/godmode-adversarial-contract.test.mjs scripts/godmode-match-intelligence-contract.test.mjs scripts/godmode-scenario-anomaly-contract.test.mjs scripts/godmode-confidence-contract.test.mjs scripts/godmode-evaluation-contract.test.mjs scripts/godmode-decision-contract.test.mjs
+        run: node --test scripts/import-football-history-contract.test.mjs scripts/picks-of-the-day-contract.test.mjs scripts/workflow-contract.test.mjs scripts/football-competitions.test.mjs scripts/all-competition-models-contract.test.mjs scripts/model-lab-contract.test.mjs scripts/model-quality-contract.test.mjs scripts/overview-clock-contract.test.mjs scripts/overview-lineup-contract.test.mjs scripts/match-analysis-contract.test.mjs scripts/public-basketball-license-contract.test.mjs scripts/kairo-hybrid-models.test.mjs scripts/security-headers-contract.test.mjs scripts/accessibility-contract.test.mjs scripts/performance-metrics-contract.test.mjs scripts/evaluate-kairo-football-contract.test.mjs scripts/kairo-prospective-shadow-contract.test.mjs scripts/kairo-neobet-prospective-contract.test.mjs scripts/model-lab-engines.test.mjs scripts/independent-model-lab-contract.test.mjs scripts/godmode-foundation-contract.test.mjs scripts/godmode-football-model.test.mjs scripts/godmode-basketball-model.test.mjs scripts/godmode-blind-challenge-contract.test.mjs scripts/godmode-adversarial-contract.test.mjs scripts/godmode-match-intelligence-contract.test.mjs scripts/godmode-scenario-anomaly-contract.test.mjs scripts/godmode-confidence-contract.test.mjs scripts/godmode-evaluation-contract.test.mjs scripts/godmode-decision-contract.test.mjs scripts/models/correct-score.test.mjs
 
       - name: Check the website responds
         shell: bash

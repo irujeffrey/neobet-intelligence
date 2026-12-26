@@ -466,6 +466,37 @@ async function api(request, env, url) {
     } catch { return json({ error: "Prediction history is temporarily unavailable" }, 503); }
   }
 
+  if (url.pathname === "/api/correct-score") {
+    if (!env.DB) return json({ error: "Database is not configured" }, 503);
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+    try {
+      const rows = await env.DB.prepare(`SELECT f.id AS fixture_id, f.scheduled_at, f.data_quality,
+        competition.name AS competition, home.name AS home_team, away.name AS away_team,
+        cs.model_version, cs.expected_home_goals, cs.expected_away_goals, cs.rho,
+        cs.training_rows, cs.top_scorelines_json, cs.input_cutoff, cs.created_at
+        FROM correct_score_forecasts cs
+        JOIN fixtures f ON f.id = cs.fixture_id
+        LEFT JOIN competitions competition ON competition.id = f.competition_id
+        JOIN teams home ON home.id = f.home_team_id
+        JOIN teams away ON away.id = f.away_team_id
+        WHERE f.sport = 'football' AND f.status = 'scheduled'
+          AND f.scheduled_at >= datetime('now')
+          AND f.scheduled_at < datetime('now', '+30 days')
+          AND f.data_quality = 'good'
+          AND f.source_updated_at >= datetime('now', '-7 days')
+        ORDER BY f.scheduled_at ASC LIMIT ?`).bind(limit).all();
+      return json({
+        generated_at: new Date().toISOString(),
+        model: "NeoBet Dixon-Coles Correct Score v1.0.0",
+        publication_status: "draft/no_bet/uncalibrated research only",
+        decision: "NO BET",
+        forecasts: rows.results || [],
+      });
+    } catch {
+      return json({ error: "Correct Score Lab is not initialized; apply migration 0021 and run its forecast workflow." }, 503);
+    }
+  }
+
   if (url.pathname === "/api/fixtures") {
     const basketballPublicApproved = env.BASKETBALL_PUBLIC_EXPERIMENT_LICENSE === "approved";
     const requestedSport = url.searchParams.get("sport");
