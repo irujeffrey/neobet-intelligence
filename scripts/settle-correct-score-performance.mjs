@@ -31,7 +31,7 @@ for (const row of eligibleRows) {
   settled += 1;
 }
 const output = path.join(outputDir, "correct-score-performance.sql");
-fs.writeFileSync(output, `${statements.length ? statements.join("\\n") : "SELECT 1;"}\\n`, { encoding: "utf8", mode: 0o600 });
+fs.writeFileSync(output, `${statements.length ? statements.join("\n") : "SELECT 1;"}\n`, { encoding: "utf8", mode: 0o600 });
 const summary = {
   finished_forecasts_with_verified_scores: rows.length,
   eligible_pre_kickoff_forecasts: eligibleRows.length,
@@ -39,7 +39,7 @@ const summary = {
   excluded_not_saved_before_kickoff: rows.length - eligibleRows.length,
   publication: "performance_tracking_only/no_bet",
 };
-fs.writeFileSync(path.join(outputDir, "correct-score-performance-summary.json"), `${JSON.stringify(summary, null, 2)}\\n`, { encoding: "utf8", mode: 0o600 });
+fs.writeFileSync(path.join(outputDir, "correct-score-performance-summary.json"), `${JSON.stringify(summary, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 console.log(JSON.stringify(summary, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-  `## Correct Score prospective tracking\\n\\n- Finished forecasts with verified scores: ${rows.length}\\n- Eligible forecasts saved before kick-off: ${eligibleRows.length}\\n- Results recorded: ${settled}\\n- Forecasts created at or after kick-off excluded: ${rows.length - eligibleRows.length}\\n- Publication remains draft / NO BET.\\n`);
+  `## Correct Score prospective tracking\n\n- Finished forecasts with verified scores: ${rows.length}\n- Eligible forecasts saved before kick-off: ${eligibleRows.length}\n- Results recorded: ${settled}\n- Forecasts created at or after kick-off excluded: ${rows.length - eligibleRows.length}\n- Publication remains draft / NO BET.\n`);
