@@ -313,9 +313,8 @@
       if (!matches.length) {
         const empty = document.createElement("p");
         empty.className = "fixture-message";
-        empty.textContent = "No upcoming KAIRO forecasts are currently available. The board will populate after the next successful model run.";
+        empty.textContent = "No existing KAIRO forecasts are available for the upcoming fixtures. The full schedule is shown below.";
         target.append(empty);
-        return;
       }
       // Best Pick is one strongest lean; Pick of the Day is one strongest qualified lean.
       // These are experimental model probabilities, not calibrated betting recommendations.
