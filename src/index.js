@@ -802,7 +802,7 @@ async function api(request, env, url) {
         JOIN teams AS home ON home.id = f.home_team_id
         JOIN teams AS away ON away.id = f.away_team_id
         WHERE p.sport = 'football' AND p.market = '1X2'
-          AND p.model_name LIKE 'kairo-dixon-coles-elo-challenger-%'
+          AND (p.model_name LIKE 'kairo-%' OR p.model_version LIKE 'kairo-%')
           AND p.status = 'draft' AND p.decision = 'no_bet' AND p.calibrated = 0
           AND f.status = 'scheduled' AND f.scheduled_at >= ? AND f.scheduled_at < ?
         ORDER BY f.scheduled_at ASC, competition.name ASC
