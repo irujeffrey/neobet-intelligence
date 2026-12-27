@@ -777,6 +777,19 @@ async function api(request, env, url) {
     const from = now.toISOString();
     const to = new Date(now.getTime() + 30 * 86400000).toISOString();
     try {
+      const scheduleResult = await env.DB.prepare(`
+        SELECT f.id AS fixture_id, f.scheduled_at, f.status,
+          competition.name AS competition,
+          home.name AS home_team, away.name AS away_team
+        FROM fixtures AS f
+        LEFT JOIN competitions AS competition ON competition.id = f.competition_id
+        JOIN teams AS home ON home.id = f.home_team_id
+        JOIN teams AS away ON away.id = f.away_team_id
+        WHERE f.sport = 'football' AND f.status = 'scheduled'
+          AND f.scheduled_at >= ? AND f.scheduled_at < ?
+        ORDER BY f.scheduled_at ASC, competition.name ASC
+        LIMIT 1500
+      `).bind(from, to).all();
       const result = await env.DB.prepare(`
         SELECT p.fixture_id, p.selection, p.probability, p.model_version,
           p.model_name, p.created_at, p.data_quality,
@@ -836,6 +849,7 @@ async function api(request, env, url) {
         model: { name: "KAIRO Hybrid Football", version: "3.1", calibrated: false },
         safeguards: { all_forecasts_no_bet: true, calibrated: false, approved_for_betting: false,
           requires_good_data_quality: true, max_source_age_days: 7 },
+        fixtures: scheduleResult.results || [],
         forecasts,
       });
     } catch {
