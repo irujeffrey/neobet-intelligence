@@ -427,6 +427,59 @@
       qualificationCaveat.textContent = "The 65% threshold and colour bands are initial display rules, not statistically validated performance guarantees. KAIRO is experimental and uncalibrated; all selections remain NO BET.";
       daySection.append(qualificationCaveat);
       target.append(daySection);
+
+      // Show the complete available upcoming fixture schedule independently of model forecasts.
+      const scheduleSection = document.createElement("section");
+      scheduleSection.className = "page-panel shadow-disclosure kairo-schedule";
+      const scheduleHeading = document.createElement("div");
+      scheduleHeading.className = "shadow-league-heading";
+      const scheduleTitle = document.createElement("strong");
+      scheduleTitle.textContent = "Upcoming Match Schedule";
+      const scheduleCount = document.createElement("span");
+      scheduleCount.className = "fixture-no-bet";
+      const scheduledFixtures = (Array.isArray(result.fixtures) ? result.fixtures : [])
+        .filter((fixture) => fixture && fixture.status === "scheduled" &&
+          Number.isFinite(Date.parse(fixture.scheduled_at)))
+        .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
+      scheduleCount.textContent = `${scheduledFixtures.length} MATCHES`;
+      scheduleHeading.append(scheduleTitle, scheduleCount);
+      const scheduleNote = document.createElement("p");
+      scheduleNote.className = "panel-footnote";
+      scheduleNote.textContent = "All scheduled football fixtures currently available in NeoBet's fixture database are listed here, whether or not KAIRO has generated a forecast. Missing forecasts are not inferred.";
+      scheduleSection.append(scheduleHeading, scheduleNote);
+      if (!scheduledFixtures.length) {
+        const none = document.createElement("p");
+        none.className = "fixture-message";
+        none.textContent = "No upcoming scheduled football fixtures are currently available in the database.";
+        scheduleSection.append(none);
+      } else {
+        const scheduleList = document.createElement("div");
+        scheduleList.className = "sports-fixture-list";
+        scheduledFixtures.forEach((fixture) => {
+          const card = document.createElement("article");
+          card.className = "fixture-card";
+          const teams = document.createElement("strong");
+          teams.textContent = `${fixture.home_team} vs ${fixture.away_team}`;
+          const meta = document.createElement("small");
+          meta.textContent = `${fixture.competition || "Competition unavailable"} · Scheduled`;
+          const kickoff = document.createElement("time");
+          kickoff.dateTime = fixture.scheduled_at;
+          kickoff.textContent = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short",
+            year: "numeric", hour: "2-digit", minute: "2-digit"
+          }).format(new Date(fixture.scheduled_at)) + " WAT";
+          const forecast = matches.find((item) => item.fixture_id === fixture.fixture_id);
+          const modelStatus = document.createElement("small");
+          modelStatus.className = "panel-footnote";
+          modelStatus.textContent = forecast
+            ? (forecast.probabilities ? "KAIRO forecast available · NO BET" : "KAIRO forecast withheld by data-quality safeguards · NO BET")
+            : "KAIRO forecast not yet available · NO BET";
+          card.append(teams, meta, kickoff, modelStatus);
+          scheduleList.append(card);
+        });
+        scheduleSection.append(scheduleList);
+      }
+      target.append(scheduleSection);
     } catch {
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";
