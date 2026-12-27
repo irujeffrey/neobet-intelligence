@@ -427,29 +427,33 @@
       daySection.append(qualificationCaveat);
       target.append(daySection);
 
-      // Show the complete available upcoming fixture schedule independently of model forecasts.
+      // Only show upcoming scheduled fixtures that have an actual KAIRO forecast.
       const scheduleSection = document.createElement("section");
       scheduleSection.className = "page-panel shadow-disclosure kairo-schedule";
       const scheduleHeading = document.createElement("div");
       scheduleHeading.className = "shadow-league-heading";
       const scheduleTitle = document.createElement("strong");
-      scheduleTitle.textContent = "Upcoming Match Schedule";
+      scheduleTitle.textContent = "Upcoming KAIRO-Forecast Matches";
       const scheduleCount = document.createElement("span");
       scheduleCount.className = "fixture-no-bet";
       const scheduledFixtures = (Array.isArray(result.fixtures) ? result.fixtures : [])
         .filter((fixture) => fixture && fixture.status === "scheduled" &&
-          Number.isFinite(Date.parse(fixture.scheduled_at)))
+          Number.isFinite(Date.parse(fixture.scheduled_at)) &&
+          matches.some((forecast) => forecast.fixture_id === fixture.fixture_id &&
+            forecast.probabilities && ["home", "draw", "away"].every((key) =>
+              Number.isFinite(forecast.probabilities[key]) &&
+              forecast.probabilities[key] >= 0 && forecast.probabilities[key] <= 1)))
         .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
-      scheduleCount.textContent = `${scheduledFixtures.length} MATCHES`;
+      scheduleCount.textContent = `${scheduledFixtures.length} FORECASTED MATCHES`;
       scheduleHeading.append(scheduleTitle, scheduleCount);
       const scheduleNote = document.createElement("p");
       scheduleNote.className = "panel-footnote";
-      scheduleNote.textContent = "All scheduled football fixtures currently available in NeoBet's fixture database are listed here, whether or not KAIRO has generated a forecast. Missing forecasts are not inferred.";
+      scheduleNote.textContent = "Only upcoming fixtures with a valid KAIRO forecast are shown. Fixtures without a KAIRO forecast are hidden.";
       scheduleSection.append(scheduleHeading, scheduleNote);
       if (!scheduledFixtures.length) {
         const none = document.createElement("p");
         none.className = "fixture-message";
-        none.textContent = "No upcoming scheduled football fixtures are currently available in the database.";
+        none.textContent = "No upcoming fixtures currently have a valid KAIRO forecast.";
         scheduleSection.append(none);
       } else {
         const scheduleList = document.createElement("div");
@@ -460,20 +464,14 @@
           const teams = document.createElement("strong");
           teams.textContent = `${fixture.home_team} vs ${fixture.away_team}`;
           const meta = document.createElement("small");
-          meta.textContent = `${fixture.competition || "Competition unavailable"} · Scheduled`;
+          meta.textContent = `${fixture.competition || "Competition unavailable"} · KAIRO forecast available · NO BET`;
           const kickoff = document.createElement("time");
           kickoff.dateTime = fixture.scheduled_at;
           kickoff.textContent = new Intl.DateTimeFormat("en-GB", {
             timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short",
             year: "numeric", hour: "2-digit", minute: "2-digit"
           }).format(new Date(fixture.scheduled_at)) + " WAT";
-          const forecast = matches.find((item) => item.fixture_id === fixture.fixture_id);
-          const modelStatus = document.createElement("small");
-          modelStatus.className = "panel-footnote";
-          modelStatus.textContent = forecast
-            ? (forecast.probabilities ? "KAIRO forecast available · NO BET" : "KAIRO forecast withheld by data-quality safeguards · NO BET")
-            : "KAIRO forecast not yet available · NO BET";
-          card.append(teams, meta, kickoff, modelStatus);
+          card.append(teams, meta, kickoff);
           scheduleList.append(card);
         });
         scheduleSection.append(scheduleList);
