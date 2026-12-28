@@ -371,6 +371,10 @@
       }
       target.append(bestSection);
 
+      // KAIRO's public board intentionally exposes one strongest research selection only.
+      // The full probability set remains available to the evaluation pipeline, not as three visible bets.
+      return;
+
       const qualifiedPicks = rankedForecasts.filter((item) => item.probability >= 0.65);
       const daySection = document.createElement("section");
       daySection.className = "page-panel shadow-disclosure kairo-picks-of-day";
