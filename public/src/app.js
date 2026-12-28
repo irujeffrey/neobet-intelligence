@@ -477,6 +477,40 @@
         scheduleSection.append(scheduleList);
       }
       target.append(scheduleSection);
+      const allSection = document.createElement("section");
+      allSection.className = "page-panel kairo-all-predictions";
+      const allHeading = document.createElement("div");
+      allHeading.className = "shadow-league-heading";
+      const allTitle = document.createElement("strong");
+      allTitle.textContent = "All KAIRO Predictions";
+      const allBadge = document.createElement("span");
+      allBadge.className = "fixture-no-bet shadow-no-bet";
+      allBadge.textContent = `${matches.length} MATCHES · NO BET`;
+      allHeading.append(allTitle, allBadge);
+      const allNote = document.createElement("p");
+      allNote.className = "panel-footnote";
+      allNote.textContent = "Every available KAIRO forecast is shown for research. Probabilities are independent estimates, not approved picks.";
+      const allList = document.createElement("div");
+      allList.className = "sports-fixture-list";
+      matches.forEach((match) => {
+        const card = document.createElement("article");
+        card.className = "fixture-card kairo-prediction-card";
+        const title = document.createElement("strong");
+        title.textContent = `${match.home_team || "Home team"} vs ${match.away_team || "Away team"}`;
+        const meta = document.createElement("small");
+        meta.textContent = `${match.competition || "Competition unavailable"} · ${formatKickoff({ match })}`;
+        const probabilities = document.createElement("p");
+        probabilities.className = "panel-copy";
+        const values = match.probabilities || {};
+        probabilities.textContent = `Home ${(Number(values.home) * 100).toFixed(1)}% · Draw ${(Number(values.draw) * 100).toFixed(1)}% · Away ${(Number(values.away) * 100).toFixed(1)}%`;
+        const status = document.createElement("small");
+        status.className = "panel-footnote";
+        status.textContent = "KAIRO · EXPERIMENTAL · NO BET · UNCALIBRATED";
+        card.append(title, meta, probabilities, status);
+        allList.append(card);
+      });
+      allSection.append(allHeading, allNote, allList);
+      target.append(allSection);
     } catch {
       const error = document.createElement("p");
       error.className = "fixture-message fixture-error";

@@ -7,13 +7,13 @@ const start = source.indexOf("async function loadKairoBoard");
 const end = source.indexOf("async function loadShadowLab", start);
 const board = source.slice(start, end);
 
-test("KAIRO page shows only Best Pick and one Pick of the Day", () => {
+test("KAIRO page shows Best Pick, Picks of the Day, and all predictions", () => {
   assert.ok(start >= 0 && end > start);
   assert.match(board, /KAIRO Best Pick/);
   assert.match(board, /KAIRO Picks of the Day/);
   assert.match(board, /const item = qualifiedPicks\[0\]/);
-  assert.doesNotMatch(board, /const groups = new Map/);
-  assert.doesNotMatch(board, /className = "page-panel shadow-league"/);
-  assert.doesNotMatch(board, /for \(const \[competition, fixtures\] of groups\)/);
-  assert.doesNotMatch(board, /for \(const match of fixtures\)/);
+  assert.match(board, /All KAIRO Predictions/);
+  assert.match(board, /matches\.forEach\(\(match\) =>/);
+  assert.match(board, /Home \$\{\(Number\(values\.home\)/);
+  assert.match(board, /KAIRO · EXPERIMENTAL · NO BET · UNCALIBRATED/);
 });
