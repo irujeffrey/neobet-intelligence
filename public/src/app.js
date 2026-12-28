@@ -502,7 +502,9 @@
         const probabilities = document.createElement("p");
         probabilities.className = "panel-copy";
         const values = match.probabilities || {};
-        probabilities.textContent = `Home ${(Number(values.home) * 100).toFixed(1)}% · Draw ${(Number(values.draw) * 100).toFixed(1)}% · Away ${(Number(values.away) * 100).toFixed(1)}%`;
+        const leadingOutcome = ["home", "draw", "away"].reduce((best, key) => Number(values[key]) > Number(values[best]) ? key : best, "home");
+        const outcomeLabel = leadingOutcome === "home" ? "Home win" : leadingOutcome === "away" ? "Away win" : "Draw";
+        probabilities.textContent = `${outcomeLabel} · ${(Number(values[leadingOutcome]) * 100).toFixed(1)}% model probability`;
         const status = document.createElement("small");
         status.className = "panel-footnote";
         status.textContent = "KAIRO · EXPERIMENTAL · NO BET · UNCALIBRATED";

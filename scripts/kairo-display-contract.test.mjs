@@ -14,6 +14,8 @@ test("KAIRO page shows Best Pick, Picks of the Day, and all predictions", () => 
   assert.match(board, /const item = qualifiedPicks\[0\]/);
   assert.match(board, /All KAIRO Predictions/);
   assert.match(board, /matches\.forEach\(\(match\) =>/);
-  assert.match(board, /Home \$\{\(Number\(values\.home\)/);
+  assert.match(board, /const leadingOutcome = \["home", "draw", "away"\]/);
+  assert.match(board, /Home win/);
+  assert.match(board, /Away win/);
   assert.match(board, /KAIRO · EXPERIMENTAL · NO BET · UNCALIBRATED/);
 });
