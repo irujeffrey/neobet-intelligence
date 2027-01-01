@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/import-football-history.yml"
       - "scripts/import-football-history.mjs"
+      - "scripts/football-competitions.mjs"
       - "scripts/evaluate-football-competitions.mjs"
       - "scripts/generate-football-shadow-predictions.mjs"
       - "scripts/generate-kairo-football-shadow-predictions.mjs"
