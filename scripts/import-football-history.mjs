@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { BASE_URL, PROVIDER_ID, discoverCompetitions, seasonKeys } from "./football-competitions.mjs";
 const FIRST_YEAR = 2010;
-const LAST_YEAR = 2026;
 const IMPORT_MODE = process.env.IMPORT_MODE === "full" ? "full" : "incremental";
 const currentYear = new Date().getUTCFullYear();
+// Keep the source-season window current; a fixed year silently stops importing
+// newly published seasons after the calendar rolls over.
+const LAST_YEAR = currentYear;
 const firstImportYear = IMPORT_MODE === "full" ? FIRST_YEAR : currentYear - 1;
 const lastImportYear = IMPORT_MODE === "full" ? LAST_YEAR : currentYear;
 
