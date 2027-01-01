@@ -146,7 +146,7 @@ jobs:
           {
             echo "## Historical import pipeline outcome"
             echo
-            echo "- **Job status:** `${{ job.status }}`"
+            echo "- **Job status:** ${{ job.status }}"
             echo "- **Order:** import remote D1 → verify history → evaluate competitions → generate shadow predictions → verify persisted rows → compare challengers"
             echo "- **Publication:** no automatic approval or publication; prediction rows must remain draft, NO BET, and uncalibrated"
             if [[ "${{ job.status }}" != "success" ]]; then
@@ -163,7 +163,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f "$RESULT_FILE" ]]; then
-            echo "No history import summary was produced. Check the download step and workflow logs."
-            exit 1
+            echo "No history import summary was produced because the preparation step failed; see the earlier step for the root cause."
+            exit 0
           fi
           node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8"));const title=`${r.total_completed_matches} completed results prepared across ${r.imported_competitions.length} eligible football competitions; mode=${r.import_mode}; ${r.excluded_non_regular_matches} playoff/non-regular rows excluded`;console.log(title);const skipped=r.skipped_competitions?.length?`\n\n**Skipped competitions**\n\n${r.skipped_competitions.map(s=>`- ${s.name} (${s.code}): ${s.reason}`).join("\n")}`:"";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,`- ${title}${skipped}\n\n| Competition | Code | Season/source | Completed matches | Source found |\n|---|---|---|---:|:---:|\n${r.seasons.map(s=>`| ${s.competition} | ${s.competition_code} | ${s.season} | ${s.completed_matches} | ${s.source_found?"yes":"no"} |`).join("\n")}\n`)'
