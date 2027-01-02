@@ -318,8 +318,10 @@
       }
       // Best Pick is one strongest lean; Pick of the Day is one strongest qualified lean.
       // These are experimental model probabilities, not calibrated betting recommendations.
+      const now = Date.now();
       const rankedForecasts = matches
         .filter((match) => match.probabilities &&
+          Number.isFinite(Date.parse(match.scheduled_at)) && Date.parse(match.scheduled_at) > now &&
           ["home", "draw", "away"].every((key) => Number.isFinite(match.probabilities[key]) &&
             match.probabilities[key] >= 0 && match.probabilities[key] <= 1))
         .map((match) => {
@@ -371,65 +373,62 @@
       }
       target.append(bestSection);
 
-      // KAIRO's public board intentionally exposes one strongest research selection only.
-      // The full probability set remains available to the evaluation pipeline, not as three visible bets.
-      return;
-
-      const qualifiedPicks = rankedForecasts.filter((item) => item.probability >= 0.65);
-      const daySection = document.createElement("section");
-      daySection.className = "page-panel shadow-disclosure kairo-picks-of-day";
-      const dayHeading = document.createElement("div");
-      dayHeading.className = "shadow-league-heading";
-      const dayTitle = document.createElement("strong");
-      dayTitle.textContent = "KAIRO Picks of the Day";
-      const dayBadge = document.createElement("span");
-      dayBadge.className = "fixture-no-bet shadow-no-bet";
-      dayBadge.textContent = `${qualifiedPicks.length ? 1 : 0} QUALIFIED · NO BET`;
-      dayHeading.append(dayTitle, dayBadge);
+      // Keep Best Pick as the single leader, then show a separate ranked shortlist.
+      // A maximum of three may qualify; the list is shorter when evidence is insufficient.
+      const qualifiedPicks = rankedForecasts.filter((item) => item.probability >= 0.65).slice(0, 3);
+      const picksSection = document.createElement("section");
+      picksSection.className = "page-panel shadow-disclosure kairo-picks-of-day";
+      const picksHeading = document.createElement("div");
+      picksHeading.className = "shadow-league-heading";
+      const picksTitle = document.createElement("strong");
+      picksTitle.textContent = "KAIRO Multiple Strongest Picks";
+      const picksBadge = document.createElement("span");
+      picksBadge.className = "fixture-no-bet shadow-no-bet";
+      picksBadge.textContent = `${qualifiedPicks.length} QUALIFYING PICKS · NO BET`;
+      picksHeading.append(picksTitle, picksBadge);
       const thresholdNote = document.createElement("p");
       thresholdNote.className = "panel-footnote";
-      thresholdNote.textContent = "Minimum model probability: 65%. Green: 75%+ strong candidate · Blue: 70–74.9% high-confidence candidate · Amber: 65–69.9% qualified candidate.";
-      daySection.append(dayHeading, thresholdNote);
+      thresholdNote.textContent = "Ranked by KAIRO's leading 1X2 model probability. Minimum display threshold: 65%. Maximum: three selections; no quota is forced.";
+      picksSection.append(picksHeading, thresholdNote);
 
       if (qualifiedPicks.length) {
-        const item = qualifiedPicks[0];
-        {
+        const picksList = document.createElement("div");
+        picksList.className = "sports-fixture-list";
+        qualifiedPicks.forEach((item, index) => {
           const card = document.createElement("article");
-          const band = item.probability >= 0.75 ? "strong" : item.probability >= 0.70 ? "high" : "qualified";
-          card.className = `kairo-pick-card kairo-pick-${band}`;
-          const meta = document.createElement("div");
-          meta.className = "kairo-pick-meta";
-          const bandLabel = document.createElement("span");
-          bandLabel.className = "kairo-pick-band";
-          bandLabel.textContent = band === "strong" ? "STRONG CANDIDATE" : band === "high" ? "HIGH-CONFIDENCE CANDIDATE" : "QUALIFIED CANDIDATE";
-          const noBet = document.createElement("span");
-          noBet.className = "fixture-no-bet shadow-no-bet";
-          noBet.textContent = "NO BET";
-          meta.append(bandLabel, noBet);
+          card.className = "fixture-card kairo-pick-card";
+          const rank = document.createElement("div");
+          rank.className = "eyebrow small-eyebrow";
+          rank.textContent = `RANK #${index + 1} · KAIRO STRONGEST LEAN`;
           const teams = document.createElement("strong");
-          teams.className = "kairo-pick-teams";
-          teams.textContent = `${item.match.home_team} vs ${item.match.away_team}`;
+          teams.textContent = `${item.match.home_team || "Home team"} vs ${item.match.away_team || "Away team"}`;
           const selection = document.createElement("p");
-          selection.className = "kairo-pick-selection";
-          selection.textContent = `${outcomeName(item)} · ${(item.probability * 100).toFixed(1)}%`;
+          selection.className = "shadow-model-pick";
+          selection.textContent = `${outcomeName(item)} · ${(item.probability * 100).toFixed(1)}% model probability`;
+          const competition = document.createElement("small");
+          competition.textContent = item.match.competition || "Competition unavailable";
           const kickoff = document.createElement("time");
           kickoff.className = "kairo-pick-time";
           kickoff.dateTime = item.match.scheduled_at;
           kickoff.textContent = formatKickoff(item);
-          card.append(meta, teams, selection, kickoff);
-          daySection.append(card);
-        }
+          const safeguard = document.createElement("small");
+          safeguard.className = "panel-footnote";
+          safeguard.textContent = "EXPERIMENTAL · UNCALIBRATED · NO BET";
+          card.append(rank, teams, selection, competition, kickoff, safeguard);
+          picksList.append(card);
+        });
+        picksSection.append(picksList);
       } else {
         const none = document.createElement("p");
         none.className = "fixture-message";
-        none.textContent = "NO QUALIFIED PICKS — no eligible KAIRO outcome currently reaches 65%. No selection is forced.";
-        daySection.append(none);
+        none.textContent = "NO QUALIFYING PICKS — no upcoming KAIRO 1X2 forecast currently reaches 65%. No selection is forced.";
+        picksSection.append(none);
       }
       const qualificationCaveat = document.createElement("p");
       qualificationCaveat.className = "panel-footnote";
-      qualificationCaveat.textContent = "The 65% threshold and colour bands are initial display rules, not statistically validated performance guarantees. KAIRO is experimental and uncalibrated; all selections remain NO BET.";
-      daySection.append(qualificationCaveat);
-      target.append(daySection);
+      qualificationCaveat.textContent = "These are experimental, uncalibrated model estimates. The 65% display threshold is not a validated performance guarantee; every selection remains NO BET.";
+      picksSection.append(qualificationCaveat);
+      target.append(picksSection);
 
       // Only show upcoming scheduled fixtures that have an actual KAIRO forecast.
       const scheduleSection = document.createElement("section");
